@@ -4,6 +4,8 @@ AI-PsychosisBench measures repeat mistakes by coding agents with memory. It is n
 
 A public repeat-mistake benchmark for coding-agent memory, cut from hippo Z0 round 3 (tag z0-r3-freeze).
 
+Paper: [AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory](https://kitfunso.github.io/AI-PsychosisBench/paper.pdf) (preprint, December 2026). It reports rounds 3 and 4.
+
 ## What it measures
 
 A Claude Code agent works through task sequences in 29 open source repositories. Some tasks teach a lesson. Later tasks in the same sequence test whether the agent applies the lesson or makes the same mistake again. A check script grades each lesson.
@@ -24,6 +26,23 @@ Gates G1 to G5 check that the run is valid. A run with a failed gate gets no sco
 - **learns**: A2 minus A5. Below zero means the memory helps because it carries lessons, not because it is installed.
 
 The leaderboard is `docs/index.html`. It reads `docs/leaderboard.json`, which `node lib/leaderboard.mjs` builds from the `score --json` files that `docs/scores/rows.json` lists. Round 3 gives hippo its row, from hippo 3.3.1 as frozen for round 3 (tag `z0-r3-freeze`, commit `cb992a079`; a test build, not the `v3.3.1` release tag): learns +0.009 [-0.052, 0.070], vs built-in -0.149 [-0.243, -0.055].
+
+## Round 4 in numbers
+
+Round 4 reran round 3's 29 repositories with Claude Sonnet 5.5 (`claude-sonnet-5-5`) under its own pre-registration, on 53 of round 3's 58 lesson families. It used round 3's hippo build (`cb992a079`) and the same decoy, so the model is the largest change. Every arm ran at medium effort. Built-in memory, hippo and the decoy ran 9 seeds; no memory and perfect memory ran 2. One more arm runs built-in memory on Opus 5.5.
+
+Share of lessons failed on the first try, at each lesson's first apply (violation coding):
+
+| arm | failed |
+|---|---|
+| S0 no memory | 0.859 |
+| S1 built-in memory | 0.809 |
+| S2 built-in + hippo | 0.421 |
+| S5 built-in + hippo, saving off (the decoy) | 0.819 |
+| S4 perfect memory (lessons written into `CLAUDE.md`) | 0.101 |
+| O1 Opus 5.5, built-in memory | 0.235 |
+
+All five gates pass. Hippo against built-in memory is -0.388 [-0.484, -0.292]. Full hippo against hippo with saving off is -0.398 [-0.499, -0.296]. On Sonnet the decoy showed no measurable change, so round 4 credits the cut to hippo's lessons. The [result note](https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-12-09-z0-round4-result.md) gives every test with its source line, and the [pre-registration](https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-11-10-z0-round4-prereg.md) holds the plan and its amendments.
 
 ## Round 3 in numbers
 
