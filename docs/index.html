@@ -3,7 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI-PsychosisBench leaderboard</title>
+<title>AI-PsychosisBench (AI-Psychosis Benchmark): repeat mistakes by coding agents with memory</title>
+<meta name="description" content="AI-PsychosisBench (AI-Psychosis Benchmark) counts repeat mistakes by coding agents with memory in 29 open source repositories. Leaderboard, paper, code, data.">
+<link rel="canonical" href="https://kitfunso.github.io/AI-PsychosisBench/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI-PsychosisBench">
+<meta property="og:title" content="AI-PsychosisBench (AI-Psychosis Benchmark) leaderboard">
+<meta property="og:description" content="AI-PsychosisBench (AI-Psychosis Benchmark) counts repeat mistakes by coding agents with memory in 29 open source repositories. Leaderboard, paper, code, data.">
+<meta property="og:url" content="https://kitfunso.github.io/AI-PsychosisBench/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Dataset","name":"AI-PsychosisBench","alternateName":["AI-Psychosis Benchmark","AI Psychosis Bench","ai-psychosisbench"],
+"description":"AI-PsychosisBench measures repeat mistakes by coding agents with memory. A Claude Code agent works through task sequences in 29 open source repositories. Some tasks teach a lesson, and later tasks test whether the agent applies the lesson or makes the same mistake again. A check script grades each lesson. It is not a mental-health benchmark.",
+"url":"https://kitfunso.github.io/AI-PsychosisBench/","sameAs":["https://github.com/kitfunso/AI-PsychosisBench","https://huggingface.co/datasets/kitfunso/AI-PsychosisBench"],
+"license":"https://creativecommons.org/licenses/by/4.0/","isAccessibleForFree":true,"creator":{"@type":"Person","name":"Kit Fun So"},
+"keywords":["benchmark","coding agents","agent memory","repeat mistakes","Claude Code","LLM evaluation"],"citation":"https://kitfunso.github.io/AI-PsychosisBench/paper/"}
+</script>
 <style>
   :root { color-scheme: light dark; --fg: #1b1f24; --muted: #59636e; --line: #d1d9e0; --good: #1a7f37; --bad: #cf222e; --bg: #fff; }
   @media (prefers-color-scheme: dark) { :root { --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --good: #3fb950; --bad: #f85149; --bg: #0d1117; } }
@@ -26,44 +41,17 @@
 <body>
 <main>
   <h1>AI-PsychosisBench</h1>
-  <p>AI-PsychosisBench measures repeat mistakes by coding agents with memory. It is not a mental-health benchmark and is not related to psychosis-bench (arXiv 2509.10970).</p>
+  <p>AI-PsychosisBench (AI-Psychosis Benchmark) measures repeat mistakes by coding agents with memory. It is not a mental-health benchmark and is not related to psychosis-bench (arXiv 2509.10970).</p>
+  <p><a href="paper/">Paper</a> · <a href="paper.pdf">PDF</a> · <a href="https://github.com/kitfunso/AI-PsychosisBench">Code and runner</a> · <a href="https://huggingface.co/datasets/kitfunso/AI-PsychosisBench">Dataset</a></p>
   <p class="muted">Each number is a difference in the share of lessons a Claude Code agent fails on the first try, with its 95% interval. Below zero is better.
     <b>Learns</b> is the memory minus the same memory with a new namespace for each task, so it shows whether the memory carries lessons.
     <b>Vs built-in</b> is the memory minus Claude Code's built-in memory.</p>
   <table>
     <thead><tr><th>Memory</th><th>Version</th><th>Learns</th><th>Vs built-in</th><th>Status</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="5" class="muted">Loading leaderboard.json</td></tr></tbody>
+    <tbody id="rows"><tr><td>hippo</td><td>3.3.1 (round 3 build)</td><td class="num">+0.009 [-0.052, 0.070]</td><td class="num lower">-0.149 [-0.243, -0.055]</td><td>round 3 run</td></tr><tr class="open"><td>your memory</td><td></td><td class="num"></td><td class="num"></td><td>register, run, submit</td></tr></tbody>
   </table>
   <p class="muted">The numbers come from <code>leaderboard.json</code>, which <code>node lib/leaderboard.mjs</code> builds from the <code>score --json</code> files in <code>docs/scores/</code>.
     To add your memory: register, run the full split, then submit. See the <a href="https://github.com/kitfunso/AI-PsychosisBench#add-your-memory-to-the-leaderboard">README</a>.</p>
 </main>
-<script>
-  const cell = (text, cls) => {
-    const td = document.createElement('td');
-    td.textContent = text;
-    if (cls) td.className = cls;
-    return td;
-  };
-  // An interval wholly below zero is a lower failure share, so it shows as better.
-  const tone = (e) => (e.high < 0 ? 'num lower' : e.low > 0 ? 'num higher' : 'num');
-  const est = (e) => (e ? cell(e.text, tone(e)) : cell('', 'num'));
-  fetch('leaderboard.json')
-    .then((r) => { if (!r.ok) throw new Error(`leaderboard.json: HTTP ${r.status}`); return r.json(); })
-    .then((board) => {
-      const body = document.getElementById('rows');
-      body.replaceChildren(...board.rows.map((row) => {
-        const tr = document.createElement('tr');
-        if (!row.learns) tr.className = 'open';
-        tr.append(cell(row.memory), cell(row.version ?? ''), est(row.learns), est(row.vsBuiltIn), cell(row.status));
-        return tr;
-      }));
-    })
-    .catch((err) => {
-      const tr = document.createElement('tr');
-      tr.append(cell(`Could not load the leaderboard: ${err.message}`));
-      tr.firstChild.colSpan = 5;
-      document.getElementById('rows').replaceChildren(tr);
-    });
-</script>
 </body>
 </html>
