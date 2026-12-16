@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildLeaderboard, leaderboardJson, rankedRow } from '../lib/leaderboard.mjs';
+import { buildLeaderboard, leaderboardJson, rankedRow, withRows } from '../lib/leaderboard.mjs';
 import { scoreRun } from '../lib/score.mjs';
 
 const DOCS = join(__dirname, '..', 'docs');
@@ -12,6 +12,12 @@ const read = (rel: string) => JSON.parse(readFileSync(join(DOCS, rel), 'utf8'));
 describe('the leaderboard', () => {
   it('is the JSON that lib/leaderboard.mjs builds from docs/scores, with no number typed by hand', () => {
     expect(read('leaderboard.json')).toEqual(JSON.parse(leaderboardJson(DOCS)));
+  });
+
+  it('shows the same rows in docs/index.html as plain HTML, for bots that run no script', () => {
+    const html = readFileSync(join(DOCS, 'index.html'), 'utf8');
+    expect(html).toBe(withRows(html, read('leaderboard.json')));
+    expect(html).toContain('<td class="num lower">-0.149 [-0.243, -0.055]</td>');
   });
 
   it('ranks round 3 as hippo 3.3.1 (round 3 build) with the numbers its score file holds', () => {

@@ -1,0 +1,122 @@
+\section{Round 4: the same benchmark on a second model}
+\label{sec:round4}
+
+\paragraph{Design.}
+Round~4 reran round~3's 29 repositories with Claude Sonnet~5.5 (\texttt{claude-sonnet-5-5}) under its own
+pre-registration \citep{z0r4prereg}. Five Sonnet arms copy round~3's arms: S0 (no memory, as A0), S1 (built-in memory,
+as A1), S2 (built-in memory plus hippo, as A2), S4 (perfect memory, as A4) and S5 (the sham, as A5, with hippo's save
+commands off). A sixth arm, O1, repeats round~3's A1 on Opus~5.5. Hippo is round~3's frozen build
+(\texttt{cb992a079}) with the same sham. Round~4 dropped four families before the run, because they held lessons that
+leaked in round~3. The G5 checker fix below dropped one more family and one reversal lesson, so round~4 scored 53 of
+round~3's 58 families. Every arm ran at medium effort on Claude Code 2.1.323, where round~3's runner used Claude Code
+2.1.288 and set no effort level. Each Python task got its own virtual environment, and the arm rotation was drawn again.
+The model is the largest change between the rounds. O1, S1, S2 and S5 ran 9 seeds and S0 and S4 ran 2. The read used the
+analyser frozen at tag \texttt{z0-r4-freeze-9}.
+
+The registered tests are T1 (S2 against S1, as H1), T3 (S2 against S5, the attribution test) and T2 (S2 against
+O1). T2 has three parts. Part (a) needs the upper bound of the cost ratio per solved task below 1, part (b) a
+resolve rate within 3 points, and part (c) a first-apply repeat rate within $+0.15$. T1 is tested alone at 0.05. If it wins, T2 and T3
+run as a closed test at 0.05 with Bonferroni local tests, and each interval is at its test's own level. T2~(a) and (b)
+use seeds 1 to 3. H4 is round~3's harm gate on set N. The drift check pairs O1 with round~3's Opus arm on 851 shared tasks
+in the 25 repositories whose tasks did not change. It showed no change in first-apply repeats ($-0.017$ [$-0.115$,
+$0.081$]) or in the resolve rate ($-0.006$ [$-0.019$, $0.007$]).
+
+\paragraph{Validity gates.}
+All five gates passed. G2, perfect memory against no memory on Sonnet, is $-0.759$ [$-0.857$, $-0.660$]. G3 passed at
+0 of 261 sequence-seeds after reruns (2 leaked on the first run). The first G5 round failed at 36 of 300 sampled
+grades. Most checkers (46 of 64) read the whole session, while the blind reader judged only the commands after the
+correction turn, and three parsers had faults. We fixed the checkers so that a final check reads the commands after the
+correction turn when any of them bears on the rule. We then regraded the final checks of every arm and ran a new blind reader
+round, which passed at 5 of 300. The fix dropped the 3 lessons whose first-attempt or stale-rule verdict a fixed parser would change,
+with their 7 tasks, from every arm and seed. The regrade touched final checks only, so the other first-attempt verdicts,
+which give every repeat rate, did not change. Blind labellers agreed with the runner's \emph{stored} judgement on
+95.0\% of 120 sampled cases (Cohen's $\kappa=0.900$). Prompt hooks that ran past their timeout voided
+43 positions (1.3\%) in every arm.
+
+
+
+\paragraph{Results.}
+Figure~\ref{fig:arms} and Table~\ref{tab:r4-arms} (Appendix~\ref{app:r4arms}) give each arm's rates. Hippo cut Sonnet's first-apply repeat mistakes from 0.81 to 0.42.
+T1 is a win: S2 against S1 is $-0.388$ [$-0.484$, $-0.292$], more than twice the 15-point minimum.
+T3 is also a win: S2 against S5 is $-0.398$ [$-0.499$, $-0.296$]. Excluded coding gives the same estimates, with bounds
+that differ by at most 0.001. Under the registered rule, round~4 may therefore say
+that hippo's lessons cut Sonnet's repeat mistakes, which round~3 could not say for Opus. Over all applies, first and
+later, S2 $-$ S1 is $-0.390$ at 2 to 4 tasks after the teach task and $-0.398$ at 5 to 9 tasks after it.
+
+Against Opus, Sonnet with hippo solved about as many tasks. The resolve difference is $-0.009$ [$-0.024$, $0.006$],
+inside the 3-point bar of T2~(b). The cost per solved task was 0.338 [0.321, 0.356] of Opus's, below the bar of 1
+in T2~(a). With both arms priced as Opus, the ratio is 0.676 [0.645, 0.710], so most of the saving comes from Sonnet's
+lower list price. On first-apply repeats, Sonnet with hippo stayed above Opus by $+0.187$ [$0.072$, $0.301$] ($+0.202$
+[$0.087$, $0.318$] under excluded coding). The upper bound lies above the $+0.15$ bar of T2~(c), so T2 does not pass.
+In an exploratory read on first-apply repeats, Sonnet alone stayed above Opus by $+0.574$ [$0.486$, $0.662$].
+This read does not test whether hippo made the difference. On tasks with no lesson, hippo's cost ratio to built-in memory was 1.065 [1.020,
+1.112]. The upper bound lies above H4's bound of 1.10, so H4 does not pass, and the resolve rate showed no change
+($-0.006$ [$-0.023$, $0.011$]). Over all tasks, hippo's cost per task was 0.959 [0.922, 0.998] of built-in memory's
+(H3, no verdict).
+
+\section{What the model changes}
+\label{sec:model}
+
+The two rounds share the hippo build, the sham and 53 families, so their contrasts can be read side by side
+(Table~\ref{tab:model}), with the other differences listed in \S\ref{sec:round4}. This section is exploratory and was written after both unblindings. The new rows use the
+frozen analysers' functions at a 95\% level.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Contrast & Opus (round 3) & Sonnet (round 4) \\
+\midrule
+Built-in $-$ none & $-0.565$ [$-0.682$, $-0.449$] & $-0.060$ [$-0.134$, $0.014$] \\
+Sham $-$ built-in & $-0.158$ [$-0.256$, $-0.059$] & $+0.010$ [$-0.019$, $0.039$] \\
+Hippo $-$ built-in & $-0.149$ [$-0.243$, $-0.055$] & $-0.388$ [$-0.484$, $-0.292$] \\
+Hippo $-$ sham & $+0.009$ [$-0.052$, $0.070$] & $-0.398$ [$-0.499$, $-0.296$] \\
+Hippo $-$ perfect & $+0.057$ [$-0.023$, $0.136$] & $+0.348$ [$0.229$, $0.466$] \\
+\bottomrule
+\end{tabular}
+\caption{First-apply contrasts in each round (violation coding). Rows 3 and 4 are the registered tests (H1 and the
+attribution test, T1 and T3). The Opus intervals are unadjusted 95\% intervals, and the Sonnet intervals are at each
+test's own level. The other rows are exploratory 95\% fixed-repository $t$
+intervals. Rows with ``none'' or ``perfect'' use seeds 1--2.}
+\label{tab:model}
+\end{table}
+
+\paragraph{Built-in memory helps Opus far more than Sonnet.}
+Claude Code's own memory cut Opus's first-apply repeats by 56.5 points and Sonnet's by 6.0 points, with an interval
+that includes zero for Sonnet. The lesson chain (\S\ref{sec:design}) locates the difference. Over the raw first-apply
+slots of round~4, built-in memory showed the lesson to Opus in 221 of 436 slots and to Sonnet in 17 of 436. In all 358
+of Sonnet's raw first-apply repeats with built-in memory, no memory surface held the lesson's key phrase at session
+start. This agrees with the near-zero voluntary memory use that \citet{deliverynotstorage} reports for a Claude
+Sonnet~5 agent on one task.
+
+\paragraph{The same sham is a treatment for one model and inert for the other.}
+With an empty store, hippo's install cut Opus's repeat mistakes by 16 points and left Sonnet's unchanged
+($+0.010$ [$-0.019$, $0.039$]). With no stored lessons, Opus agents followed the fallback in hippo's \texttt{CLAUDE.md}
+block, ran hippo's command in 89 of 148 first applies and read their own memory files more often (\S\ref{sec:sham}).
+The audit could not show which of these routes produced the gain. In Sonnet's sham arm, at least 358 of 436
+first-apply slots had no stored copy of the lesson's key phrase. In round~3's Opus sham arm, the lesson was stored
+before the session in 123 of 148 first applies (Table~\ref{tab:reach}). The same fallback therefore had little to
+find on Sonnet. A sham control for an agent tool can thus act as an active placebo whose effect differed between the
+two rounds, in line with the
+scaffold and context effects in \S\ref{sec:related} \citep{scaffoldgaia,powerofnoise}. The ``learns'' gap (full
+install minus sham) isolates stored lessons only where the sham is inert, which a benchmark can check by reporting the
+sham against built-in memory for each model. On Sonnet this holds, and T3 ($-0.398$) gives the positive demonstration
+of the ``learns'' gap that round~3 lacked.
+
+\paragraph{Pushed memory helps the model that does not look.}
+Hippo's hooks put the lesson into the prompt, so the agent does not have to search for it. With hippo, Sonnet saw the
+lesson in 376 of 436 first-apply slots. On the first-apply rates in Figure~\ref{fig:arms}, hippo closed 55\% of the 71-point gap
+between Sonnet's built-in memory and perfect memory, against 76\% of a 20-point gap for Opus.
+
+\paragraph{The gap that remains is in following.}
+Of S2's 182 raw first-apply repeats, 142 came after hippo had shown the lesson. The other 40 failed earlier in the
+chain, with 27 not captured at the teach task, 7 not stored at session start and 6 stored but not shown. Once shown a lesson, Opus with built-in memory followed it in 216 of 221
+slots (98\%), Sonnet with the rule in \texttt{CLAUDE.md} in 87 of 98 (89\%), and Sonnet with hippo in 234 of 376 (62\%). Perfect
+memory showed the lesson in 98 of 100 slots and hippo in 376 of 436, so both rates cover most slots.
+The stored wording may be one cause. Hippo's capture kept the teach message's ``No:'' opener. In 37 of the 140
+repeats in which hippo's hook showed the lesson, the agent's reply to the correction says that it misread the rule. One reply reads ``I misread that
+rule last time, and I've now added \texttt{final} to the locals I wrote''. This count is a floor, because an agent says
+so only when it notices. The round~3 audit saw the same prefix (Appendix~\ref{app:audit}). These results fit the gap
+between access to a correction and compliance with it that prior work reports (\S\ref{sec:related})
+\citep{tellonce,decisioncontext}. In round~4, the perfect-memory arm had each taught rule and its reason in
+\texttt{CLAUDE.md}, with no opener, and the hippo arm had a captured copy among other entries.

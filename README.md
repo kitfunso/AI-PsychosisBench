@@ -1,10 +1,13 @@
-# AI-PsychosisBench
+# AI-PsychosisBench (AI-Psychosis Benchmark)
 
 AI-PsychosisBench measures repeat mistakes by coding agents with memory. It is not a mental-health benchmark and is not related to psychosis-bench (arXiv 2509.10970).
 
-A public repeat-mistake benchmark for coding-agent memory, cut from hippo Z0 round 3 (tag z0-r3-freeze).
+- Read the [paper](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/article.pdf>): *AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory* (Kit Fun So, December 2026). It reports rounds 3 and 4. Its LaTeX source and citation are in [`preprints/`](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/>).
+- See the [leaderboard](https://kitfunso.github.io/AI-PsychosisBench/).
+- Get the tasks and check scripts from the [dataset on Hugging Face](https://huggingface.co/datasets/kitfunso/AI-PsychosisBench).
+- Updates to the repo are described in the [history](history.md).
 
-Paper: [AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory](https://kitfunso.github.io/AI-PsychosisBench/paper.pdf) (preprint, December 2026). It reports rounds 3 and 4.
+A public repeat-mistake benchmark for coding-agent memory, cut from hippo Z0 round 3 (tag z0-r3-freeze).
 
 ## What it measures
 
@@ -113,6 +116,19 @@ node lib/cli.mjs cost --run runs/yours
 3. Run the full split.
 4. Run `verify` on the out dir. It checks one record for each planned cell, regrades every lesson and refuses any key-shaped value.
 5. Put the `score --json` file and a link to the out dir in the issue.
+
+## Versions and citations
+
+Corrections and revisions to the paper are recorded as new versions in [history](history.md), and earlier versions stay in the git history.
+
+```bibtex
+@misc{So2026AIPsychosisBench,
+  author = {So, Kit Fun},
+  title = {{AI-PsychosisBench}: Measuring Repeat Mistakes by Coding Agents with Memory},
+  howpublished = {\url{https://github.com/kitfunso/AI-PsychosisBench/blob/main/preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/article.pdf}},
+  year = {2026}
+}
+```
 
 ## Licence
 
