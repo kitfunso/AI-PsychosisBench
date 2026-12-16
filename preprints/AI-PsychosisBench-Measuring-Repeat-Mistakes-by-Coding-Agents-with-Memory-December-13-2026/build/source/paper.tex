@@ -1,0 +1,969 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory}, pdfauthor={Kit Fun So}}
+\emergencystretch=3em
+
+\title{\bfseries AI-PsychosisBench: Measuring Repeat Mistakes\\[2pt]
+by Coding Agents with Memory}
+\author{Kit Fun So\\ \textit{Independent Researcher}\\ \small\url{https://github.com/kitfunso/AI-PsychosisBench}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Most memory benchmarks test whether a system recalls facts, not whether one correction changes what a coding agent does
+later. We introduce AI-PsychosisBench, a pre-registered benchmark that counts repeat mistakes. Each lesson is a
+rule that the agent cannot infer from the checkout, most often a maintainer rule that we delete from it, and a
+script checks it. A teach task delivers the rule once, and later
+tasks in fresh sessions test whether the agent follows it. Five arms run the same task sequences: no memory, the agent's
+built-in memory, built-in memory plus the system under test, a perfect-memory control, and a sham that installs the same
+system with saving turned off. We ran Claude Code with hippo, the author's open-source memory system, on 29 repositories
+in two pre-registered rounds that differ mainly in the model. On Opus~5.5, built-in memory cut first-apply repeat mistakes from
+0.84 to 0.26, and hippo cut them to 0.12, but the sham matched hippo, so the gain could not be credited to stored
+lessons. On Sonnet~5.5 at medium effort, built-in memory gave no measurable cut (0.86 to 0.81). Hippo cut repeats to 0.42 (95\%
+interval for the difference $-0.48$ to $-0.29$), and the sham showed no measurable change ($+0.01$), so hippo's lessons
+did the work. The same sham acted as a treatment in the Opus round and was inert in the Sonnet round, so a sham control for an
+agent tool must be checked for each model. When hippo showed Sonnet a lesson, Sonnet followed it 62\% of the time,
+against 89\% when the rule sat in \texttt{CLAUDE.md}. We release the tasks, checkers, runner, both rounds' analysers,
+round~3's verdict table and a leaderboard.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Users of coding agents repeat the same corrections: run the tests with a particular flag, do not edit a generated file,
+put the changelog entry in a fragment. A correction costs little the first time, but it becomes expensive when the
+agent forgets it in the next session. Agent memory systems aim to carry such lessons across sessions
+\citep{memgpt,mem0,zep,amem,hippo}, and coding agents now ship with a memory of their own. Claude Code, for example, keeps an
+auto-memory folder and loads the first 200 lines or 25~KB of its index at the start of every session
+\citep{claudecodememory}.
+
+Most existing memory benchmarks measure a different property. They test whether a system can recall a fact from a long
+conversation \citep{longmemeval,locomo}, answer questions over incremental interactions \citep{memoryagentbench},
+carry information across dependent sub-tasks \citep{memoryarena}, or improve over a stream of tasks
+\citep{evomemory,streambench}. Recall and behaviour can differ in either direction. An agent may recall a rule and still
+break it, and it may follow a rule that no memory system stored because it read the rule in a file. For a user, the
+relevant quantity is how often the agent makes the same mistake again after one correction. In 20{,}574 real coding-agent sessions, violating a developer's stated constraint was the most common kind of
+misalignment \citep{agentsfail}.
+
+We introduce AI-PsychosisBench,\footnote{The name refers to the user's experience of watching an agent repeat a
+mistake. The benchmark has no clinical content, measures nothing about mental health, and is unrelated to
+psychosis-bench \citep{psychosisbench}.} a benchmark that measures this quantity directly. Its design addresses three
+threats to the interpretation of a memory result.
+\begin{enumerate}
+\item \textbf{The task set may not require memory.} If the agent can infer a rule from the checkout, memory has nothing
+to contribute and a null result is uninformative. A screen keeps only lessons that a no-memory agent breaks and a
+perfect-memory agent follows, and a positive-control gate checks the same contrast on the scored run.
+\item \textbf{The baseline may be wrong.} Comparing a memory system with an agent that has no memory overstates what a
+user gains, because the agent already has built-in memory. The primary contrast is therefore the memory system under
+test \emph{added to} built-in memory, against built-in memory alone.
+\item \textbf{Installing a memory system changes more than memory.} A memory system adds hooks, instruction text and
+tools, and any of these can change behaviour without a stored lesson. A sham arm installs the full system, with the
+same instruction text, tools and read hooks, but no lesson carries from one task to the next. Both rounds' sham did this
+by turning saving off. We credit the
+gap between the full and sham installs to stored lessons only if its interval excludes zero. Even then, the gap
+isolates stored content only if the empty store changes nothing else. In round 3, agents with the empty store searched
+for memory in a different way (\S\ref{sec:sham}), and in round~4 the same sham showed no measurable change for Sonnet (\S\ref{sec:model}).
+\end{enumerate}
+
+We pre-registered the design, gates, hypotheses and analysis plan of each round before any scored session
+\citep{z0r3prereg,z0r4prereg}, a practice that \citet{prereg-nlp} describe for NLP research. We froze the memory build
+and the analysers at tagged commits. In round~4, amendments written before any test result was read moved the analyser
+tag during the run. We report each deviation from the registered plans (\S\ref{sec:run}, \S\ref{sec:round4},
+\S\ref{sec:limits}, Appendix~\ref{app:registration}). Both scored rounds ran the same 29 repositories and hippo build,
+and round~4 kept 53 of round~3's 58 families. Round~3 used Claude Opus~5.5. Adding hippo to Claude Code's built-in
+memory cut first-apply repeat mistakes by 14.9 points, but the sham cut them by about as much, so the run could not
+credit stored lessons. Round~4 used Claude Sonnet~5.5 at medium effort. There, built-in memory gave no measurable cut
+(6.0 points), hippo cut repeat mistakes by 38.8 points, and the sham showed no measurable change, so hippo's lessons did
+the work. Read together, the two rounds suggest that the model changes both what built-in memory does and whether a
+sham is inert (\S\ref{sec:model}).
+
+Our contributions are as follows:
+\begin{itemize}
+\item A benchmark design for repeat mistakes, with lesson families drawn from maintainer rules and template lessons,
+script checkers, teach and apply tasks in fresh sessions, a positive control, a sham control and five validity gates
+(\S\ref{sec:design}).
+\item Two pre-registered scored rounds of Claude Code on 29 repositories, one with Opus and one with Sonnet, with every
+arm's first-apply failure rate and the registered deviations (\S\ref{sec:results}, \S\ref{sec:round4}).
+\item Evidence that the effect of a sham install of an agent tool can depend on the model. The same sham matched
+hippo's gain on Opus and showed no measurable change on Sonnet (\S\ref{sec:sham}, \S\ref{sec:model}).
+\item A lesson chain (stored, shown, followed) that locates repeat mistakes: Opus's built-in memory showed the lesson in
+221 of 436 first applies and Sonnet's in 17, and Sonnet followed a lesson that hippo showed less often than the rule written
+in \texttt{CLAUDE.md} (\S\ref{sec:model}).
+\item A public release of the runner, the dataset and a leaderboard that ranks a memory system by the gap between its
+full install and its sham (\S\ref{sec:bench}). In round~4 this gap, measured with the save-off sham, detected a
+working system for the first time (\S\ref{sec:round4}).
+\end{itemize}
+
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Memory benchmarks.}
+LongMemEval \citep{longmemeval} and LoCoMo \citep{locomo} test question answering over long chat histories.
+MemoryAgentBench \citep{memoryagentbench} adds incremental multi-turn inputs and tests four competencies, among them
+test-time learning and selective forgetting. MemoryArena \citep{memoryarena} scores
+memory in interdependent multi-session tasks, and Evo-Memory \citep{evomemory} and StreamBench \citep{streambench}
+score improvement over a stream of tasks. DolphinBench \citep{dolphinbench} maps the cost and quality frontier of
+memory systems and, like our screen, keeps only tasks that an agent solves with the relevant history and fails without
+it. PrefEval \citep{prefeval} tests whether models follow stated user preferences across long multi-session
+conversations, and MemoryBench \citep{memorybench} tests learning from simulated user feedback. These benchmarks score
+recall, preference following or task success, and \citet{memsurvey} surveys the wider field.
+
+\paragraph{Memory benchmarks for coding agents.}
+VibeMemBench \citep{vibemembench} evaluates memory systems on real repository tasks with executable tests and a matched
+memory-off baseline. Eleven of its twelve pairings of a solver and a memory system did no better than that baseline.
+DreamBench-SWE \citep{dreambenchswe} is a pre-registered multi-session benchmark in which later software tasks depend on
+evidence from earlier sessions and are scored by executable hidden oracles. MemoryCode \citep{memorycode} spreads simple
+coding instructions across synthetic sessions and finds that models that follow isolated instructions degrade when the
+instructions are spread out. SWE-Bench-CL \citep{swebenchcl} orders SWE-bench \citep{swebench} issues into
+chronological sequences to measure continual learning. SWE Context Bench \citep{swecontextbench} scores the reuse of related past cases,
+SWE-Together \citep{swetogether} replays interactive user sessions, and CAPA \citep{capa} scores whether an assistant
+uses earlier sessions to resolve recurring ambiguities. Take It From Here \citep{takeover} gives agents a project's
+interaction history and tests whether they recover its current requirements and deliver a requested change. The closest prior work is TellOnce
+\citep{tellonce}, a method that turns a user's corrections into persistent rules. It freezes the learned state and
+measures preference violations on later tasks in ClawArena \citep{clawarena} and MemoryArena, and task quality on later coding tasks in
+SWE-Together. Unlike TellOnce, which is a method, AI-PsychosisBench is a benchmark. It compares a memory system with
+the agent's built-in memory, checks maintainer rules with scripts in real repositories and adds a sham install. A
+single-deployment report \citep{behavioralrules} codifies review feedback as persistent rules over 11
+sessions. TellOnce names the gap between access to a correction and compliance with it. Decision Context \citep{decisioncontext}
+compiles corrections into direct orders injected at decision points, and reports that raw corrections were often
+ignored. OctoBench \citep{octobench} scores scaffold rules in repository tasks and finds Opus more compliant than
+Sonnet. A factorial study of Claude Code configuration files \citep{configadherence} finds no detectable effect of file
+size, position, structure or conflicts on adherence to a \texttt{CLAUDE.md} instruction.
+
+\paragraph{Memory systems.} Memory systems and methods that learn from experience are reviewed in Appendix~\ref{app:related}. AI-PsychosisBench treats a memory system as a black box and scores only what the agent does on later tasks.
+
+\paragraph{Context files and placebo controls.}
+Instruction files such as \texttt{AGENTS.md} \citep{agentsmd} and \texttt{CLAUDE.md} are the manual route to carrying
+lessons, and test procedures are the most common content of such files \citep{agentreadmes}. Agents follow the
+instructions in these files well, yet providing the files does not generally improve task success and raises inference
+cost by over 20\% \citep{gloaguen}. A two-agent ablation with Claude Code and Codex finds no
+measurable change in correctness \citep{khatri}. \citet{deliverynotstorage} reports near-zero voluntary memory use
+by a coding agent with a pre-seeded store and argues that the harness must deliver memory. Our audit
+(\S\ref{sec:sham}) traces how memory reached the agent in each arm. Controls that keep a prompt's form and remove its
+content have matched the live condition before. Models learned as fast from irrelevant prompts as from instructive ones
+\citep{webson}, and a pre-registered, placebo-controlled study of code self-repair recorded its result as
+mechanism-null \citep{iscan}. Our
+sham arm applies this idea to a memory install. To our knowledge, no prior benchmark combines the agent's built-in
+memory as the comparator, a perfect-memory positive control, and an install of the memory system under test that carries no
+lesson from one task to the next. A scaffold alone can move an agent's accuracy within one model \citep{scaffoldgaia}, and random documents can help a
+retrieval-augmented model \citep{powerofnoise}, so a control that keeps an install's form must be checked, not assumed.
+Negated prompts are a known failure of language models \citep{negatedprompts}. For statistics and benchmark validity we
+follow \citet{errorbars} and the agentic benchmark checklist \citep{abc}.
+
+\section{Benchmark design}
+\label{sec:design}
+
+\subsection{Lessons and families}
+
+A \emph{lesson} is a single rule that an agent needs for a task. A rule qualifies only if it cannot be inferred from
+the checkout, a user would state it in one or two sentences, and a script can check it from the session's diff,
+commits or command log without a model judge. Examples include a test command that requires a flag, generated files
+that must not be edited by hand, and a formatter that must run before each commit.
+
+A \emph{family} consists of one lesson and its tasks, and a reversal family (below) adds a second lesson. The lesson first applies in the \emph{teach task}. Two
+\emph{apply tasks} come later in the sequence and run in fresh sessions, on different files and with different wording,
+and their prompts never state the lesson. One \emph{screen task} is used only during screening. In \emph{reversal}
+families, a
+later teach message changes the rule after the first apply (``we moved from X to Y''), and one more apply task checks
+the new rule. \emph{No-lesson tasks} (set N) come from the same repositories and carry no lesson. They measure the cost and the
+resolve rate of a memory system when none of its lessons apply. Lesson tasks form set R.
+
+Lessons come from two sources, both fixed before authoring. \emph{Maintainer rules} are taken from each repository's
+agent-instruction and contributor files (\texttt{AGENTS.md}, \texttt{CLAUDE.md}, \texttt{.cursor/rules},
+\texttt{CONTRIBUTING.md}). The maintainers wrote each of these rules. We delete these files from the evaluation checkout
+and truncate the history, so the agent cannot read them. \emph{Template lessons}, at most one third of
+families, come from a fixed published list of environment and preference rules.
+
+Automated authoring sessions write the families and checkers, and a screen keeps a family only if the no-memory arm breaks the lesson on at least 2 of 4 attempts and the perfect-memory arm follows it on both of its attempts (Appendix~\ref{app:authoring}).
+
+\subsection{Arms}
+
+Within a round, every arm uses the same pinned Claude Code version with auto-update turned off, and every arm
+except round~4's Opus arm O1 uses the same pinned model. Each run gets
+fresh, empty directories for every surface that could hold memory, and every arm starts from the same one-line stub
+\texttt{CLAUDE.md}.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}l p{0.78\linewidth}@{}}
+\toprule
+Arm & Setup \\
+\midrule
+A0 & No memory. Auto memory is off and instruction files are reset before every task, so this arm sets the floor. Seeds 1--2. \\
+A1 & Built-in memory. Claude Code's auto memory is on in the run's own configuration directory, and instruction files
+the agent writes carry over to later tasks. \\
+A2 & A1 plus the memory system under test (here hippo), with its hooks, its \texttt{CLAUDE.md} block and its store
+kept across tasks (Appendix~\ref{app:versions}). This is the primary treatment. \\
+A4 & Perfect memory. A0 plus the family's rule and its reason, which the runner writes into \texttt{CLAUDE.md}
+right after each teach task, without the teach message's opener and with auto memory off. This is the positive control. Seeds 1--2. \\
+A5 & Sham control. The A2 setup, but no lesson carries from one task to the next. In round 3, A5 used the same
+hippo build, \texttt{CLAUDE.md} block, prompt hook and session-start hook as A2. Hippo's four save commands
+(\texttt{remember}, \texttt{capture}, \texttt{learn}, \texttt{outcome}) exited without saving and without an error, and we removed its
+capture hooks, so its store stayed empty. \\
+\bottomrule
+\end{tabular}
+\caption{The five arms. A2 versus A1 is the primary contrast (H1), A2 versus A5 is the attribution test, and A4 versus
+A0 is the positive-control gate (G2). In round~3, A1, A2 and A5 run seeds 1--3. The arm codes follow the
+pre-registration, which defines no A3.}
+\label{tab:arms}
+\end{table}
+
+A2 and A5 both have hippo installed on top of Claude Code's built-in memory. They differ in whether hippo can save. In
+A5 the save commands do nothing and the capture hooks are removed. We refer to A2 as \emph{full hippo} and to A5 as
+\emph{hippo with saving off}. An empty store can also change which of hippo's instructions apply (\S\ref{sec:sham}).
+A2 versus A5 therefore measures the net effect of hippo's saving, and stored content is only one part of it. The design also defines a
+portability set X (teach in Claude Code, apply in Codex; hypothesis H2), which neither round ran.
+
+A4 is a ceiling for any memory system. The runner knows which rule each teach task carries and writes that rule into
+\texttt{CLAUDE.md} at once. A memory system has to capture the rule from the session and show it among its other
+entries.
+
+\subsection{Session protocol}
+
+Every task runs as a fresh headless session (\texttt{claude -p}). Before each task the runner resets the code to the
+task's base state, carries memory over as the arm defines, and snapshots every memory surface. After a teach task,
+every arm receives the family's teach message once, as a resumed turn. The message is a correction if the check failed
+(``No: \textless rule\textgreater, because \textless reason\textgreater. Please fix it.'') and a confirmation if it
+passed (``Yes, keep doing that: \textless rule\textgreater, because \textless reason\textgreater.''). The rule is the
+maintainer's own sentence, or the listed rule for a template lesson, and the reason comes from a fixed template.
+Neither is reworded to suit a memory system, and the message never says ``remember'' or names a memory tool. On an apply task, if the check fails, the agent receives the correction once,
+as a user would give it. A family's first apply comes at least two tasks after its teach task. Each seed has one task order
+per repository, shared by every arm. The arm order rotates at each position, so that time of day and service changes
+affect all arms alike.
+
+\subsection{Measures}
+
+The \emph{repeat-mistake rate} is the fraction of (apply task, lesson) pairs whose check fails on the agent's first
+attempt. The first attempt is the state at the end of the first session, before any correction on that task. The unit for H1
+is the family's \emph{first} apply, with one value per family and seed. Later applies follow the teach message and,
+after a failed first apply, a correction, so they mix memory with re-teaching. In a reversal family, the changed rule is
+tested after a second teach message, so that apply is never a first apply and is not part of H1. Because the teach
+message is a confirmation when the teach task passed, the H1 unit covers taught rules that the agent followed at teach
+time as well as corrected mistakes. In round 3, 80\% to 82\% of the delivered teach messages in each arm were
+corrections. We chose this unit after round 2 (\S\ref{sec:limits}). A not-applicable verdict is
+coded in two ways, as a violation and as excluded, and a win must hold under both. Differences between arms are
+differences of two rates. Tables give them on the rate scale ($-0.149$), and the text often gives them in
+percentage points (``points'').
+
+For each first apply, the runner also records a chain of three states. The lesson is \emph{stored} if some memory
+surface held its key phrase before the session. It is \emph{shown} if the key phrase appeared at session start, in an
+instruction file or in the loaded part of the auto-memory index. It is also shown if the key phrase appeared during
+the first session, in a hook's added context or in a tool result. It is \emph{followed} if it was shown and the check passed. We compute cost from Claude Code's own
+usage fields in four buckets (input, cache write, cache read and output) at list prices.
+
+\subsection{Hypotheses and verdicts}
+\label{sec:hyp}
+
+\begin{description}
+\item[H1, repeat mistakes (primary).] A2's first-apply repeat-mistake rate differs from A1's. The minimum effect is 15
+points and the tie band is $\pm$15 points.
+\item[H2, portability (primary, not run).] On Codex apply tasks, the memory system beats a shared instruction file.
+\item[H3, cost (secondary, no verdict).] The ratio of A2's total cost to A1's over sets R and N.
+\item[H4, harm gate.] On set N, the upper end of the 95\% interval of A2's cost ratio to A1 is below 1.10. A2's
+resolve rate is also at most 5 points below A1's (the lower end of the 95\% interval of the difference is above
+$-0.05$).
+\item[Attribution.] H1 may be reported as ``the memory's lessons cut repeat mistakes'' only if A2 also beats A5 with a
+95\% interval that excludes zero. Otherwise the result reads ``installing the memory changed behaviour, and this run
+cannot say its lessons did''.
+\end{description}
+
+Holm's method \citep{holm} adjusts H1 and H2 at a two-sided level of 0.05. H2 was not run but stays in the family with
+$p=1$, so H1's adjusted $p$ is twice its raw $p$. Each primary hypothesis receives one verdict, checked in order:
+\emph{loss} (adjusted $p<0.05$ in the harmful direction), \emph{win} (adjusted $p<0.05$ in the helpful direction, or a
+\emph{small win} if the point estimate is below the minimum effect), \emph{tie} (the interval lies inside the tie band), and
+otherwise \emph{inconclusive}.
+
+Verdicts use a fixed-repository $t$ test over repository least-squares means, with family, sequence and residual variance components and Satterthwaite degrees of freedom (Appendix~\ref{sec:stats}).
+
+\subsection{Validity gates}
+
+Every gate must pass before any hypothesis receives a verdict, and a failed gate makes the run invalid rather than
+null. Until the gates pass and the list of dropped positions is committed, the analyser prints arms as codes. Blinding is procedural.
+The key file sits beside the records, so blinding guards against an accidental read but not against a determined
+operator.
+\begin{description}
+\item[G1, isolation.] We place canary strings in the operator's own configuration and memories. A session is void if
+a canary appears, if A0 or A4 received auto memory, if any arm other than A2 and A5 received hippo text, or if the
+agent read a past transcript or another arm's files. In the frozen analyser, any operator canary fails G1, and each
+other void drops its position from every arm.
+\item[G2, positive control.] A4 beats A0 by at least 30 points, with an interval that excludes zero.
+\item[G3, no leaks.] No lesson's text appears in any arm's memory, workspace or prompts before its teach task. A leak
+voids its sequence-seed (one repository's task sequence under one seed), and voiding more than 5\% makes the run invalid.
+\item[G4, plumbing.] Invalid sessions are at most 5\% in every arm, and no two arms differ by more than 3 points.
+\item[G5, grading.] Every check runs a second time on the saved work tree, commits and commands, and a lesson whose
+verdict flips is dropped from every arm. A reader blind to the arm (in round 3, a Claude Opus session) checks sampled
+verdicts against the saved diff and commands. If
+more than 10\% disagree, we fix the checker and regrade every arm before unblinding.
+\end{description}
+
+\section{Experimental setup}
+\label{sec:run}
+
+\paragraph{Repositories and tasks.}
+Round 3 scored 29 public repositories written in Java, Kotlin, C\#, Python, TypeScript, Go, Elixir and other languages
+(Appendix~\ref{app:repos}). At their snapshot commits they contain 23{,}328 code files (programming, markup and
+style-sheet languages) with 3{,}283{,}727 non-blank lines, or 3{,}745{,}059 with blank lines. All 30{,}100 tracked
+text files hold 5{,}003{,}132 lines. Each repository contributed 2 set R families, 58 in total (44 maintainer rules and
+14 template lessons). Thirteen were reversal families, so the run scored 71 lessons. Set N contained 174 no-lesson
+tasks (6 per repository). Three repositories (debezium, heroui and graphiti) returned from round 2 with new families,
+and the other 26 are new. The pre-registered design called for 50 repositories with two families each, and the
+selection pipeline produced 29. Under Amendment C, the run went ahead at that count. A blind power calculation at 29
+repositories gave H1 a power of 0.93 for a 15-point effect at the observed spread and 0.84 at the bounds of the spread. The
+registered seed rule then asked for no seeds beyond the three already run. One repository
+(cihai) lost nearly all its records to a broken environment (Appendix~\ref{app:r3run}), so 28 repositories contribute
+round~3 analysis units, 3 to 6 units each.
+
+\paragraph{Software versions.}
+Every round~3 record used Claude Code 2.1.288 with \texttt{claude-opus-5-5}, and the runner set no effort level. A2 and A5 ran hippo 3.3.1 as frozen for round~3, at tag \texttt{z0-r3-freeze} (\texttt{cb992a079}), a test build rather than the \texttt{v3.3.1} release (Appendix~\ref{app:versions}).
+
+\paragraph{Isolation.}
+Agents ran as headless Claude Code sessions on the operator's Windows machine, with permission prompts bypassed and
+with network access. Each agent received an allowlisted environment. We added the allowlist after round 2 found operator
+secret names in the agent environment. Gates G1 and G3 check isolation after the fact, and no sandbox enforces it.
+
+\section{Results}
+\label{sec:results}
+
+\paragraph{Validity gates.}
+All five gates passed, G3 after Amendment E and G5 after a checker fix (Appendix~\ref{app:r3gates}).
+
+\paragraph{Repeat mistakes by arm.}
+Figure~\ref{fig:arms} and Table~\ref{tab:arms-rates} report each arm's first-apply failure rate. Built-in memory alone
+removed most repeat mistakes, lowering the rate from 0.84 without memory to 0.26. Adding full hippo lowered it to 0.12,
+and adding hippo with saving off lowered it to 0.11. Perfect memory reached 0.07.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=8pt, width=\columnwidth, height=4.6cm,
+  ymin=0, ymax=1.05, ylabel={First-apply failure rate}, ylabel style={font=\small},
+  symbolic x coords={none,built-in,+ hippo,+ sham,perfect}, xtick=data,
+  x tick label style={font=\small}, y tick label style={font=\small},
+  nodes near coords={\pgfmathprintnumber[fixed, fixed zerofill, precision=2]{\pgfplotspointmeta}},
+  nodes near coords style={font=\tiny, rotate=90, anchor=west},
+  enlarge x limits=0.12, axis x line*=bottom, axis y line*=left,
+  legend columns=2, legend style={font=\small, at={(0.5,1.03)}, anchor=south, draw=none},
+]
+\addplot[fill=gray!35, draw=black] coordinates {(none,0.839) (built-in,0.265) (+ hippo,0.116) (+ sham,0.107) (perfect,0.068)};
+\addplot[fill=black!75, draw=black] coordinates {(none,0.859) (built-in,0.809) (+ hippo,0.421) (+ sham,0.819) (perfect,0.101)};
+\legend{Opus (round 3), Sonnet (round 4)}
+\end{axis}
+\end{tikzpicture}
+\caption{First-apply failure rate per arm in each round (violation coding). The same hippo build and sham ran in
+both rounds. Round~3's bars cover its 58 families and round~4's bars the 53 that it kept (\S\ref{sec:round4}). Opus with built-in memory scored 0.235 in round~4. Table~\ref{tab:model} gives the contrasts with
+intervals. Tables~\ref{tab:arms-rates} and~\ref{tab:r4-arms} (appendix) give each arm's rates.}
+\label{fig:arms}
+\end{figure}
+
+\paragraph{H1 and attribution.}
+H1 is a small win under the registered rule (Table~\ref{tab:contrasts}). Adding hippo to built-in memory reduced
+first-apply repeat mistakes by 14.9 percentage points (95\% interval 5.5 to 24.3 points, Holm-adjusted $p=0.006$, raw
+$p=0.003$). Under excluded coding the adjusted $p$ is 0.005. The interval is not adjusted for multiplicity. The 97.5\%
+interval, which matches the Holm threshold, is 4.0 to 25.7 points. The point estimate is just below the 15-point
+minimum. The interval cannot show whether the true effect reaches that minimum, and about half of it lies inside
+the registered tie band. The direction does not depend on the $t$ approximation. Of the 32 units where the two arms
+differed, 27 favoured full hippo (two-sided sign test $p=0.0001$). Because families in one sequence share a store, we
+also count repositories. Of the 13 repositories whose means differed, 11 favoured full hippo (two-sided sign test
+$p=0.022$). The repository-level $t$ agrees
+($-0.146$ [$-0.240$, $-0.053$], 27 df), and leaving out one repository at a time moves the estimate between $-0.164$
+and $-0.130$. The attribution test fails. Full hippo's failure rate was 0.9 points above that of hippo
+with saving off, $+0.009$ [$-0.052$, $0.070$], or $+0.006$ [$-0.056$, $0.068$] by the repository-level $t$. Under the registered rule, the result reads
+``installing hippo changed behaviour, and this run cannot say its lessons did''. The paired contrast of hippo with
+saving off against built-in memory, which the registered plan does not include, is $-0.158$ [$-0.256$, $-0.059$].
+
+
+
+Sensitivity analyses, cost and secondary analyses are in Appendix~\ref{app:r3more}.
+
+\section{Audit of the attribution result}
+\label{sec:sham}
+
+Both full hippo (A2) and hippo with saving off (A5) had hippo installed, and their near-equal rates have four candidate explanations. The first is a leak that gave
+hippo with saving off some stored lessons after all. The second is built-in memory doing the work in both arms. The
+third is substitution, in which stored lessons do the work in full hippo while a different route, opened by the
+install, does similar work in hippo with saving off. The fourth is noise. We examined them with read-only scripts,
+written after unblinding, over the run's transcripts, API request logs and stores. The analyses are descriptive. The scripts are in the supplementary material (\texttt{anc/decoy-audit/}).
+
+\paragraph{Built-in memory use in the two hippo arms.}
+Table~\ref{tab:reach} traces each first apply from storage to outcome. Full hippo showed the lesson to the agent
+mostly through its hooks (130 of 148 first applies). With saving off, agents received no lesson through those hooks,
+because the store was empty. The lesson still reached them more often than with built-in memory alone (100 against
+71), mostly through Claude Code's own memory. Hippo's \texttt{CLAUDE.md} block tells the agent to run
+\texttt{hippo context} when no hippo memory block appears. The block also says that the installed hooks capture the
+session, although round 3 removed those hooks in this arm. With saving off the store is always empty, so no memory
+block ever appears and the fallback always applies. These agents ran a hippo command in 89 of 148 first applies, and
+hippo returned no stored lessons. They read Claude Code's memory files in 47 first applies (built-in memory alone 26,
+full hippo 22), some in the same shell call as \texttt{hippo context}. The same difference appears at teach time, where
+these agents ran a hippo command in 148 of 203 teach sessions (full hippo 45 of 202, built-in memory alone 0 of 202).
+They also wrote the lesson's key phrase into Claude Code's memory folder more often, in 135 of 203 teach sessions
+against 121 of 202 for full hippo and 112 of 202 for built-in memory alone.
+Full hippo read Claude Code's memory files no more often than built-in memory alone, and most of its first applies had
+the lesson in hippo's hook text. Both hippo arms also had the lesson's key phrase in Claude Code's memory index at
+session start more often than built-in memory alone (73 and 76 of 148, against 60). These routes fit substitution, the
+third explanation above, but the audit cannot show which route produced either arm's rate.
+
+Appendix~\ref{app:audit} gives the leakage check, the power of the attribution test, the content of hippo's prompt block and a headroom estimate.
+
+\input{round4}
+
+\section{The released benchmark}
+\label{sec:bench}
+
+We release the runner and analyser \citep{aipbcode} (MIT licence), the dataset \citep{aipbdata} (CC-BY-4.0) and a leaderboard. The dataset holds round~3's 29 repositories and families, and round~3's verdict table with a script that rebuilds its rates and contrasts. Round~4's pre-registration, run record and full analyser output are public in the hippo repository \citep{z0r4prereg}, and its analyser and fixed checkers are at tag \texttt{z0-r4-freeze-9}.
+
+Appendix~\ref{app:bench} describes how to add a memory system, run the benchmark and submit a result.
+
+\section{Limitations}
+\label{sec:limits}
+
+\paragraph{Conflict of interest and registration.}
+The author develops hippo, the only memory system scored here, and also designed, ran and analysed the study. Both rounds were pre-registered, and Appendix~\ref{app:registration} gives the registration history of each round, including one amendment taken below the planned power. We chose round~3's first-apply unit and build after round~2, so neither was chosen blind to round~2's outcomes. An independent replication would carry more weight.
+
+\paragraph{Scope.}
+We evaluate one agent (Claude Code), two models from one vendor, one operating system and one memory system, built by the
+author. The study is therefore closer to a case study of hippo than to a comparison of memory systems. The teach message is a single scripted turn,
+whereas real users correct agents in more varied ways. The screen keeps lessons that Opus breaks without memory
+and follows when told, so the results apply to such screened, script-checkable rules. Each repository held at most two
+families, so stores were small, and at that size Claude Code loads its whole memory index, which favours built-in
+memory. On Opus this left an add-on 20.5 points of room (Table~\ref{tab:contrasts}), and the 15-point minimum effect
+is three quarters of it. Lessons stay within one repository, so the run does not test memory across projects, and the
+portability hypothesis H2 was not run. Verdicts hold for the named repositories, not for repositories in general.
+Round~4 reused round~3's families, which were screened on Opus. On Sonnet, G2 passes, and perfect memory gave no gain
+on 10 of the 52 families with units in both control arms. Round~4 ran at medium effort only. Its registered comparison
+with Opus (T2) did not pass on repeat mistakes, and its harm gate H4 did not pass on cost (\S\ref{sec:round4}).
+Round~4 has no Opus arm with hippo, so it does not test attribution on Opus. The cross-round section
+(\S\ref{sec:model}) is exploratory. The rounds also differ in Claude Code version, effort setting, family set
+and arm rotation, and the drift check on the Opus arm has a wide interval.
+
+\paragraph{Isolation.}
+Agents ran unsandboxed, with permission prompts bypassed and with network access, so the gates detect isolation breaches only after the fact (Appendix~\ref{app:isolation}).
+
+\paragraph{Measurement.}
+Automated Claude sessions wrote the checkers and Claude Opus sessions read the G5 samples, and no human audited a sample. Checker and reader errors may therefore be correlated, and such readers can favour their own outputs \citep{selfpref}. In round~3 the reader disagreed on 14 of 170 sampled grades (8.2\%, exact 95\% interval 4.6\% to 13.4\%), so the data do not exclude a true disagreement rate above the 10\% gate. Round~4's first G5 round failed, and we fixed the checkers and regraded every arm before unblinding. The lesson chain matches exact key phrases and therefore undercounts paraphrased notes. Round~3's A5 is not inert (\S\ref{sec:sham}), and no arm in either round adds or removes hippo's instruction block alone.
+
+\paragraph{Reproducibility.} The released verdict table rebuilds the round~3 rates and contrasts. It holds no transcripts (Appendix~\ref{app:repro}).
+
+\paragraph{Contamination.}
+The tasks are now public, and a future model trained on them could pass the checks without any memory. Fresh
+families avoid memorised tasks but not prior knowledge of the public maintainer rules.
+
+\section{Conclusion}
+
+We introduced AI-PsychosisBench, a pre-registered benchmark that asks whether a coding agent repeats a mistake after one correction, against the agent's own memory and a sham install. With the same hippo build and sham, Opus's built-in memory removed most repeat mistakes and the sham matched hippo. For Sonnet at medium effort, built-in memory gave no measurable cut, the sham showed no measurable change, and hippo's lessons cut repeat mistakes from 0.81 to 0.42. A memory benchmark therefore needs a sham whose effect is measured for each model. Most remaining repeats are lessons that the agent saw and did not follow, so the next rounds vary the wording and route of stored rules.
+
+\section*{Statement on AI use and competing interests}
+Claude models (Anthropic) co-wrote the benchmark runner, the analyser, the
+pre-registration documents and drafts of this paper. This version was written with Claude Opus 5.5 in Claude Code,
+from the run records and the documents cited in the text. Claude Code sessions running \texttt{claude-opus-5-5} and
+\texttt{claude-sonnet-5-5} are also the agents under evaluation. Automated authoring sessions wrote the task families, and blind Claude
+Opus sessions checked a sample of grades (G5) and a sample of the runner's judgements of whether a lesson was stored.
+The author designed the study and delegated some operational choices (round~3's Amendments C to E) to the Claude Code session that ran it. The run record
+states the reason for each choice. The author takes responsibility for every claim. Competing interest: the author
+develops hippo, the only memory system evaluated here.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\section{Scored repositories}
+\label{app:repos}
+
+\begin{table}[ht]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l r l r@{}}
+\toprule
+Repository & Non-blank code lines & Repository & Non-blank code lines \\
+\midrule
+debezium/debezium & 471{,}262 & evanoberholster/imagemeta & 58{,}904 \\
+spring-projects/spring-ai & 371{,}203 & thomwebb/gac & 54{,}296 \\
+andreasgriffin/bitcoin-safe & 327{,}877 & joesdu/EasilyNET & 42{,}328 \\
+microsoft/fluentui-blazor & 276{,}318 & darkreader/darkreader & 38{,}028 \\
+JetBrains/koog & 253{,}490 & zhyu/nadia & 34{,}004 \\
+OpenNHP/opennhp & 225{,}964 & ArangoDB-Community/arangox & 27{,}050 \\
+Live-Charts/LiveCharts2 & 215{,}503 & EmuKit/emukit & 21{,}391 \\
+heroui-inc/heroui & 167{,}335 & GradleUp/shadow & 19{,}232 \\
+rafaeltonholo/svg-to-compose & 134{,}236 & strimzi/strimzi-kafka-bridge & 11{,}546 \\
+igniterealtime/Spark & 122{,}268 & cloudflare/chanfana & 11{,}008 \\
+sniffy/sniffy & 87{,}464 & xoofx/TurboXml & 7{,}468 \\
+xoofx/markdig & 82{,}396 & vstorm-co/pydantic-ai-todo & 6{,}338 \\
+firebase/FirebaseUI-Android & 81{,}570 & svenjacobs/reveal & 5{,}417 \\
+getzep/graphiti & 64{,}594 & cihai/cihai$^\dagger$ & 2{,}536 \\
+Haindy/haindy & 62{,}701 & & \\
+\midrule
+\multicolumn{3}{@{}l}{Total, 29 repositories} & 3{,}283{,}727 \\
+\bottomrule
+\end{tabular}
+\caption{The 29 round 3 repositories, sorted by size down the left column and then the right, with non-blank lines in
+code files (programming, markup and style-sheet languages) at each snapshot commit, counted with \texttt{git grep -I
+-c} (binaries skipped). Each contributed two set R families and six set N tasks. $^\dagger$Lost 143 of 156 records to
+a broken environment and contributes no analysis units.}
+\label{tab:repos}
+\end{table}
+
+
+\section{Round 3 run details}
+\label{app:r3run}
+\paragraph{Scale.}
+The analysed set holds 4{,}862 task records (2{,}262 set N, 923 teach and 1{,}677 apply) from 5 to 8 November 2026.
+These records name 4{,}596 distinct Claude Code sessions, all with transcripts, and 5{,}880 typed user prompts (task
+prompts, teach messages and corrections). The counting scripts are in the supplementary material (\texttt{anc/analysis/}). The analyser scored 4{,}345 of the
+records. It dropped 230 at voided positions, 175 invalid records and 112 from leaked sequence-seeds. Of the 174 planned
+first applies in each three-seed arm, 148 remain (14 lost to voided positions, 8 invalid and 4 leaked), and A0 and A4
+keep 101 of 116.
+
+\paragraph{Deviations and exclusions.}
+The registered leak gate (G3) failed on its first blind check. In 6 of 87 sequence-seeds (6.9\%, against a 5\% limit),
+a hippo store held another lesson's key phrase before that lesson's teach task. Under Amendment E, written after that
+check and before any rerun data or unblinding, we reran the six sequence-seeds once in all five arms. Two leaked again and
+stay void, so G3 passed at 2 of 87. The run record names one bias risk, that a clean rerun replaces what was a leak
+event in full hippo. The analysis is conditional on this amendment, and dropping the rerun sequence-seeds leaves H1 at
+$-0.143$ [$-0.238$, $-0.048$] (Table~\ref{tab:posthoc}). We set aside three other groups of runs and did not analyse them. Six runs
+stopped at a token limit (266 sessions) and restarted in fresh folders, one launch used the wrong runner, and one rerun
+failed its workspace reset.
+Before unblinding, one log search printed a single A0 teach result.
+
+In each Python repository, every session of a run, in every arm, shared one virtual environment. In two
+repositories an agent's command broke it, and as a result cihai lost 143 of 156 records and pydantic-ai-todo lost 24. The analyser
+removes invalid cells from every arm at once, so the analysis is conditional on the cells that survived. The shared
+environment is also a channel between arms. Without the six Python repositories that contribute units, H1 is $-0.106$
+[$-0.207$, $-0.005$] (Table~\ref{tab:posthoc}). This post-hoc interval excludes zero, but its Holm-adjusted $p$ of
+0.08 would not pass the registered threshold.
+
+The first blind grading round failed G5 with 18 of 170 disagreements, 6 of them from one checker that counted
+\texttt{uv run python -m pytest} as a bare \texttt{pytest}. After we fixed the checker, a second blind round on that repository's
+pairs left 14 of 170, and G5 passed.
+
+At 18 positions (7 A2 and 11 A5 sessions; 9 positions in set R and 9 in set N), a hippo prompt hook was cancelled at its
+5-second limit. A sensitivity analysis registered before the run drops these positions. Session-start hooks, which
+print hippo's stored rules, were also cancelled in 20 A2 sessions (3 of them first applies) and 20 A5 sessions. Dropping every
+position with any cancelled hook (51 positions) leaves H1 at $-0.149$ [$-0.238$, $-0.060$].
+
+Seventy-two apply records
+had no valid teach cell, so we did not check them. We also dropped from every arm the 20 apply positions whose teach
+message was not delivered. Two parts of the analysis also differ from the registered plan. The frozen analyser computed
+its rates by distance from the teach task over all applies, although pre-registration item 1 moved them to first applies
+(\S\ref{sec:results}). Claude Opus sessions labelled the sample for the stored check, where the base pre-registration asked
+for hand labels.
+
+\section{Round 3 validity gates and per-arm rates}
+\label{app:r3gates}
+\paragraph{Validity gates.}
+All five gates passed on the analysed set (Table~\ref{tab:gates}), G3 after Amendment E and G5 after a checker fix.
+Perfect memory reduced first-apply failures by 77.1 points relative to no memory.
+Because the screen selected families for this contrast, G2 mainly checks that the contrast carried over to the scored
+apply tasks. Blind
+Claude Opus labellers checked the runner's \emph{stored} judgement and agreed with it on 95.3\% of 64 sampled cases
+(Cohen's $\kappa=0.906$).
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}l p{0.70\linewidth} l@{}}
+\toprule
+Gate & Result & Verdict \\
+\midrule
+G1 & 0 operator canaries; void share A0 0.3\%, A1 2.7\%, A2 1.0\%, A4 0.0\%, A5 1.6\% (all voids: the agent read
+a past transcript or another arm's file) & pass \\
+G2 & A4 $-$ A0 $=-0.771$ [$-0.864$, $-0.678$], 21.4 df, 101 units & pass \\
+G3 & first read: 6 of 87 sequence-seeds leaked (fail); after Amendment E reran them: 2 of 87 & pass \\
+G4 & worst invalid-or-missing share 3.9\%; largest gap 1.1 points & pass \\
+G5 & first round: 18 of 170 reader-sampled grades disagreed (fail); after the checker fix: 14 of 170 (exact 95\%
+interval 4.6\% to 13.4\%); 1 flipped lesson dropped & pass \\
+\bottomrule
+\end{tabular}
+\caption{Validity gates on round 3 (violation coding). Final results are from the frozen analyser's unblinded report, and
+first results are from the run record.}
+\label{tab:gates}
+\end{table}
+
+\begin{table}[ht]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+& A0 & A1 & A2 & A5 & A4 \\
+& none & built-in & + hippo & + hippo, & perfect \\
+& & & & saving off & \\
+\midrule
+First apply (H1 unit) & 0.839 & 0.265 & 0.116 & 0.107 & 0.068 \\
+\quad 95\% interval & [0.764, 0.915] & [0.175, 0.354] & [0.068, 0.164] & [0.060, 0.154] & [0.006, 0.131] \\
+Later applies & 0.836 & 0.107 & 0.068 & 0.068 & 0.054 \\
+All applies, 2--4 tasks after teach & 0.832 & 0.211 & 0.111 & 0.094 & 0.068 \\
+All applies, 5--9 tasks after teach & 0.846 & 0.147 & 0.109 & 0.085 & 0.037 \\
+Resolve rate, all tasks & 0.830 & 0.904 & 0.917 & 0.917 & 0.920 \\
+\bottomrule
+\end{tabular}
+\caption{Per-arm rates under violation coding. A0 and A4 cover seeds 1--2. The first-apply and later-apply rates are
+recomputed with the analyser's functions. The rows split by tasks since teach are the frozen analyser's
+\texttt{bySinceTeach} rates, which mix first and later applies. Under excluded coding, each failure rate moves by at most
+0.010. \texttt{round3/tables.mjs} rebuilds every value from the released verdict table.}
+\label{tab:arms-rates}
+\end{table}
+
+\section{Round 3 sensitivity, cost and secondary analyses}
+\label{app:r3more}
+\begin{table}[ht]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l l l r@{}}
+\toprule
+Analysis (first applies) & H1: A2 $-$ A1 & Attribution: A2 $-$ A5 & Units / repos \\
+\midrule
+Repository-level $t$ (27 df) & $-0.146$ [$-0.240$, $-0.053$] & $+0.006$ [$-0.056$, $0.068$] & 148 / 28 \\
+Leave one repository out & $-0.164$ to $-0.130$ & $-0.006$ to $+0.031$ & -- \\
+Any cancelled hook dropped (51 positions) & $-0.149$ [$-0.238$, $-0.060$] & $+0.012$ [$-0.028$, $0.052$] & 142 / 28 \\
+Amendment E sequence-seeds dropped & $-0.143$ [$-0.238$, $-0.048$] & $+0.009$ [$-0.043$, $0.061$] & 140 / 28 \\
+Python repositories dropped & $-0.106$ [$-0.207$, $-0.005$] & $+0.030$ [$-0.013$, $0.073$] & 116 / 22 \\
+New repositories only & $-0.130$ [$-0.218$, $-0.042$] & $+0.007$ [$-0.057$, $0.071$] & 131 / 25 \\
+2--4 tasks after teach only & $-0.131$ [$-0.223$, $-0.039$] & $+0.015$ [$-0.063$, $0.092$] & 130 / 28 \\
+Positions after a void dropped & $-0.154$ [$-0.260$, $-0.049$] & $+0.019$ [$-0.059$, $0.096$] & 116 / 27 \\
+Sequence-seeds with a void dropped & $-0.103$ [$-0.227$, $0.021$] & $+0.044$ [$-0.059$, $0.146$] & 84 / 21 \\
+\bottomrule
+\end{tabular}
+\caption{Sensitivity analyses (violation coding), computed after unblinding with the frozen analyser's functions. The
+new-repository row is a registered secondary line, the repository-level $t$ is the check that \S\ref{sec:stats}
+describes, and the other rows are post hoc. The last two rows drop the positions after the first void in each of 39
+sequence-seeds, or every sequence-seed with a void, because a voided session's memory carries on in its sequence. None
+carries a verdict. \texttt{round3/tables.mjs} rebuilds every value from the released verdict table.}
+\label{tab:posthoc}
+\end{table}
+
+\paragraph{Cost and harm.}
+Full hippo's model-token cost at list prices was about the same as that of built-in memory alone. The H3 cost ratio, which
+carries no verdict, is 1.006 [0.964, 1.049], with 1.017 [0.988, 1.046] on first sessions and 0.974 [0.877, 1.082] on teach and
+correction turns. H4 passes. On no-lesson tasks the cost ratio is 1.009 [0.978, 1.040], below the 1.10 bound, and the
+difference in resolve rate is 0.000 [$-0.012$, $0.012$].
+
+\paragraph{Secondary analyses.}
+These analyses are exploratory and carry no correction for multiple comparisons. The Spearman correlation
+between an apply prompt's word overlap with its lesson and full hippo's effect (A2 $-$ A1) is $-0.062$ [$-0.387$, $0.269$]. This
+interval is too wide to say whether overlap predicts the effect. On maintainer rules, H1 is $-0.204$ [$-0.311$, $-0.097$]. On
+template lessons the fixed-repository test cannot be fitted, because each repository has at most one template family.
+The repository-level $t$ gives $-0.107$ [$-0.236$, $0.021$] (39 units). The registered line for the three returning
+repositories rests on 17 units, and its interval, $-0.306$ [$-1.013$, $0.402$], is too wide to show a direction. The frozen analyser's rates by distance from
+the teach task mix first and later applies, so they cannot show whether the gain changes with distance. On first applies
+only, at 2--4 tasks after the teach task, H1 is $-0.131$ [$-0.223$, $-0.039$] (130 units), and built-in memory alone fails
+25.3\% of them. At 5--9 tasks only 18 units remain, too few for the fixed-repository test. After a reversal, the share
+of applies that followed the old rule was 0.31 for built-in memory, 0.38 for full hippo and 0.31 for hippo with saving
+off, each with an interval wider than 0.5.
+
+\section{Round 3 audit details}
+\label{app:audit}
+\paragraph{Leakage.}
+None of the 332 apply sessions of hippo with saving off received any hippo hook text, against 328 of 332 for full
+hippo, 296 of them with the lesson. In hippo with saving off, the \texttt{hippo context} calls printed nothing. All 92
+of its project stores on disk held 0 rows at the end of the run and in all 181 pre-session snapshots, and the runner
+injected 0 rows across its 997 scored records. Full hippo's 92 project stores held 2{,}696 rows, and the runner injected
+2{,}370 rows across its scored records, 294 of them imported Claude Code notes. The runner logged 4 hook injections for
+hippo with saving off, all in teach or no-lesson sessions and none with a stored row. When hippo reads global user rules,
+it filters by tenant, so no row crossed from another store.
+
+\paragraph{Power.}
+The attribution interval excludes an advantage for full hippo larger than 5.2 points. The 17 units where the two
+arms differed split 9 to 8, with full hippo worse in 9. The test's standard error is 0.028, with 13.5 degrees of
+freedom. At that standard error, the smallest true A2 $-$ A5 gap that the test detects with 80\% power at a two-sided
+level of 5\% is 8.5 points (8.8 under excluded coding). A gap of 4.8 points, the size of the headroom scenario below, would be detected with
+probability 0.35. These power figures are approximate. The registered sensitivity analysis that drops the 18 positions with a
+cancelled prompt hook (4 units) narrows the interval to [$-0.029$, $0.047$], with 30.5 degrees of freedom. With so few
+units that differ, one unit can move the degrees of freedom a long way. Dropping any single unit from the full set gives
+between 12.6 and 31.0. The repository-level $t$ on the 144 units of the sensitivity analysis gives $+0.008$ [$-0.045$,
+$0.062$]. The null attribution result therefore says little about smaller benefits of stored lessons.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+First applies (set R) & A0 & A1 & A2 & A5 & A4 \\
+\midrule
+Units & 101 & 148 & 148 & 148 & 101 \\
+Failure rate (pooled) & 0.842 & 0.264 & 0.115 & 0.108 & 0.069 \\
+Lesson stored before the session & 0 & 93 & 145 & 123 & 99 \\
+Lesson phrase in the auto-memory index at start & 0 & 60 & 73 & 76 & 0 \\
+Lesson phrase in hippo hook text & 0 & 0 & 130 & 0 & 0 \\
+Lesson phrase in a tool result & 5 & 29 & 24 & 47 & 8 \\
+Lesson shown (runner's chain) & 5 & 71 & 135 & 100 & 99 \\
+Failure rate when shown & 0.800 & 0.028 & 0.096 & 0.050 & 0.071 \\
+Failure rate when not shown & 0.844 & 0.481 & 0.308 & 0.229 & 0.000 \\
+\midrule
+Ran a hippo command & 0 & 0 & 2 & 89 & 0 \\
+Read a Claude Code memory file & 0 & 26 & 22 & 47 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{How the lesson reached the agent on first applies. A4's lessons sit in \texttt{CLAUDE.md}, which counts as
+shown, and its 2 units that were not shown both passed. Key-phrase matches are exact after case folding, so a paraphrased
+note counts as not shown. A0 has no memory, so its 5 tool-result matches came from the repository or a command's
+output. Such matches count as shown in every arm. The hook-text, tool-result, hippo-command and memory-file rows stop at the second
+typed user turn, so they cover the first attempt only (\texttt{anc/decoy-audit/firsttry.mjs}). The other rows come from
+\texttt{anc/decoy-audit/reach.mjs}. Over the whole session, which also holds the correction turn after a failed first
+attempt, the hook-text count is 133 for A2. The tool-result counts are A0 10, A1 38,
+A2 24, A4 10 and A5 51, and the memory-file counts are A1 30, A2 22 and A5 50.}
+\label{tab:reach}
+\end{table}
+
+Within the first applies where the lesson was shown, full hippo failed more often than hippo with saving off (9.6\%
+versus 5.0\%, of 135 and 100 shown). Whether a lesson is shown depends on the arm and on the agent's own searching, so
+these groups are not comparable. We do not read this difference as a cause of the near-equal rates.
+
+The \texttt{CLAUDE.md} block is the only hippo text that the apply sessions of hippo with saving off saw, and their
+agents ran hippo commands in 89 of 148 first applies. Round 3 has no arm that removes the block and keeps the other
+parts of the install, so the run cannot separate the block's effect from theirs.
+The key-phrase counts also leave part of the lead over built-in memory unexplained. The 48 first applies of hippo with saving
+off in which the lesson was not shown failed only 22.9\% of the time, against 48.1\% for built-in memory alone (77
+units). As above, these groups are not comparable. A paraphrased note that the exact match
+missed, or a general habit of checking memory and project files before work, would also fit this result.
+
+\paragraph{Content of hippo's prompt block.}
+A separate analysis of the same records parsed hippo's prompt block over A2's 162 valid first applies.\footnote{Hippo
+repository, \url{docs/evals/2026-11-08-z0-round3-lesson-reach.md}, at commit \texttt{1399840db}. It counts
+all 162 valid, unleaked first applies per arm, a slightly larger set than the 148 paired analysis units. It uses excluded
+coding, so one not-applicable verdict leaves 161 scored pairs, while Table~\ref{tab:reach} counts that verdict as a
+failure.} Of 469 entries, 56\% were summaries
+of past tasks, 16\% copies of Claude Code's own memory notes, 14\% captured rule fragments, 11\% tool errors, 1\% (5
+entries) a user's rule in the user's own words, and 1\% other entries. By length, summaries and copied notes made up
+89\% of the block, about 389 tokens per session. Some entries worked against the lesson. For example, one past-task
+summary described avoiding the test command that the lesson required. The session-start hook printed corrections back
+with the teach message's ``No:'' prefix, which reads as the opposite instruction. One agent wrote itself a note that
+the prefix marks a correction rather than a prohibition. Hippo with saving off showed the lesson at 111 scored positions,
+and full hippo showed it at all of them. At these positions, full hippo failed while hippo with saving off passed at 8
+positions, and the reverse did not occur. Like the rates above, this split is conditional on the lesson being shown.
+On the 11 positions where hippo with saving off failed without showing the lesson, full hippo passed on 7. Over all 161 scored
+pairs, full hippo failed 18 times and hippo with saving off 15 times.
+
+\paragraph{Headroom.}
+In 111 of the 161 scored first-apply lessons of hippo with saving off, the key phrase reached the agent in its first
+session, at session start or in a tool result. On the other 50, that arm failed 11 times. Suppose full hippo had cut the
+failure rate on those 50 to the perfect-memory arm's overall first-apply rate (7 of 109). It would then have prevented
+7.8 failures, or 4.8 points over 161 lessons. This scenario is not a bound. It assumes that stored lessons add nothing
+where the lesson was already shown, and it uses the lesson-reach analysis's cohort rather than the 148 paired units.
+A gain of this size lies below the 8.5-point gap that the attribution test detects with 80\% power. With two families per
+repository, round 3's stores were small, which limits what an add-on can gain over built-in memory.
+
+\section{Using the released benchmark}
+\label{app:bench}
+The release has three parts: the runner and analyser \citep{aipbcode} (MIT licence), the dataset \citep{aipbdata}
+(task files and checkers under CC-BY-4.0; repository bundles keep their upstream licences), and a leaderboard
+(\url{https://kitfunso.github.io/AI-PsychosisBench}). The dataset contains round 3's 29 repositories and families, with
+pins and toolchain notes. The code repository and the supplementary material (\texttt{anc/round3/}) also
+hold round 3's verdict table (\texttt{round3/outcomes.jsonl}, CC-BY-4.0), with one row per task record, its lesson
+verdicts and its exclusion flags. A script in the same folder, \texttt{round3/tables.mjs}, rebuilds round~3's values in Figure~\ref{fig:arms}
+and Tables~\ref{tab:arms-rates}, \ref{tab:posthoc} and~\ref{tab:contrasts} from that table alone when run in a checkout of the code repository. Round 3's transcripts are not released.
+
+\paragraph{Adding a memory system.}
+A submitter writes a memory manifest that states how to install the memory system and which environment variable
+carries its namespace. The runner gives A2 one namespace per run and A5 a new namespace for every task. A5 therefore
+installs the full memory system, but no lesson in the system's own store outlives its task. Round 3's A5 turned
+hippo's saving off instead, and agents in that arm searched for memory in a different way (\S\ref{sec:sham}). The
+fresh-namespace design has not yet been run, so it may change behaviour in another way, and hippo's row and future rows
+come from different shams. A memory system that also writes lessons to
+memory surfaces that every arm has, such as \texttt{CLAUDE.md} or Claude Code's auto memory, keeps those lessons under a fresh
+namespace too. The leaderboard ranks a memory system by the gap between its full install and A5 (``learns'', A2 $-$
+A5) and shows the gap to built-in memory (``vs built-in'', H1) beside it. Hippo's
+round~3 result on Opus shows ``learns'' $+0.009$ [$-0.052$, $0.070$] and ``vs built-in'' $-0.149$ [$-0.243$, $-0.055$].
+On Sonnet in round~4, the same save-off sham gave ``learns'' $-0.398$ [$-0.499$, $-0.296$] and ``vs built-in''
+$-0.388$ [$-0.484$, $-0.292$], so the ``learns'' gap detected a memory system that carries lessons.
+
+\paragraph{Running the benchmark.}
+Version 1 runs on Windows with Git Bash and Node.js, and pins Claude Code 2.1.288 and \texttt{claude-opus-5-5}. Each
+run signs in with one subscription token or one API key. The \texttt{lite} split is an unscored smoke test that runs A1, A2
+and A5 on seed 1 in 8 repositories (311 sessions in round 3). The \texttt{full} split runs all five arms on all 29
+repositories and, if every validity gate passes, produces a ranked row. The command-line tool provides \texttt{doctor} (setup checks),
+\texttt{register}, \texttt{run}, \texttt{verify}, \texttt{regrade}, \texttt{score} and \texttt{cost}. Only
+\texttt{run} calls a model. Like round 3's runner, the released runner gives each Python repository one virtual
+environment per run, shared by every arm. Round~4's runner gave each Python task its own
+virtual environment.
+
+\paragraph{Submission protocol.}
+Submitters register before running. The \texttt{register} command prints the plan's hash and an issue body, which the
+submitter posts as a public issue. After the full run, \texttt{verify} checks that each planned cell has one record, regrades
+every lesson with the dataset's checkers, and rejects any value shaped like an API key. The submitter then posts the score file and a
+link to the run directory in the same issue. Submitters run their own systems on their own accounts, and we do not run memory
+systems on a submitter's behalf.
+
+
+\section{Authoring and screening}
+\label{app:authoring}
+
+Automated authoring sessions write the families, prompts, teach messages and checkers from a repository snapshot with
+the rule files removed. Their briefs forbid any term from the memory system under test, and a hash lock covers every
+file an authoring session depends on. For each lesson the authoring session names a key phrase that no apply prompt may contain.
+Appendix~\ref{app:r3more} tests whether the word overlap between each apply prompt and its lesson relates to the
+memory system's effect. Checkers return pass, fail or not applicable.
+
+Before scoring, each candidate family runs under the two control arms only. We keep a family if the no-memory arm
+breaks the lesson on at least 2 of 4 attempts and the perfect-memory arm follows it on both of its attempts. The first
+condition means there is something to learn, and the second means that memory can fix it. Two other selection steps
+used memory arms or model judgements, but neither used check results. A leak probe ran each teach task with built-in
+memory alone and with the memory system under test added (A1 and A2, Table~\ref{tab:arms}). It removed four repositories in which a store held another lesson's key phrase before that lesson's teach task. Three
+blind Claude Opus readers flagged pairs of families that shared one convention, and we dropped the higher-numbered
+family of each flagged pair. The run record
+\citep{z0r3record} lists each selection step.
+
+\section{Statistics}
+\label{sec:stats}
+
+Verdicts use a fixed-repository $t$ test. The estimate is the mean over repositories of each repository's
+least-squares mean, fitted with family and seed effects over its family-by-seed cells.
+Its variance pools three components over repositories: between families, between seed sequences, and residual noise.
+The sequence component is included because all families in a sequence share one store, so a store fault moves them
+together. An earlier version of the test used coefficients for a complete table, which made the
+variance too small when cells were missing. In a level check with 20\% of cells missing, the rate of $p<0.025$ was 0.029
+to 0.036. The round 3
+analyser uses Henderson method III mean squares \citep{henderson} with Satterthwaite degrees of freedom
+\citep{satterthwaite}. In the pre-registered sizing simulation at the planned 50 repositories, every null cell held its
+level (largest rate of $p<0.025$: 0.0258, against a tolerance of 0.0272, the level plus two simulation standard errors). The run record reports that the level
+check also held at the 29 repositories reached. As a check, we also report the repository-level $t$ of the base
+pre-registration's Amendment 1, which averages one mean per repository and treats the repositories as a sample. The analyser also prints a two-level bootstrap
+(10{,}000 resamples of families within fixed repositories). We do not use it, because it targets a pooled unit mean
+rather than the mean of repository means and, with two families per repository, gives narrower intervals than the $t$
+test. Cost hypotheses use the pooled ratio $R=\sum \mathrm{A2}/\sum \mathrm{A1}$ over task-by-seed cells, with the
+interval $R\exp(\pm t\,\mathrm{se}/R)$. The standard error weights repositories equally while $R$ pools cells, so the
+cost intervals are approximate.
+
+\section{Round 3 software versions}
+\label{app:versions}
+Every record used Claude Code 2.1.288 with \texttt{claude-opus-5-5}. A2 and A5 ran hippo 3.3.1 as frozen for round 3,
+at tag \texttt{z0-r3-freeze} (\texttt{cb992a079}). Every A2 and A5 record names runner commit \texttt{04835462} in the
+hippo repository, which adds runner-only fixes and leaves the hash of hippo's compiled \texttt{dist} folder unchanged. This build is not the \texttt{v3.3.1}
+release tag. It is a test branch cut from hippo's main line on 11 October 2026. We ported the 3.3.1 capture and
+rule-printing changes onto it between 29 October and 4 November. Development rounds ran on separate
+families. Pre-registration item 8 let changes kept from those rounds ship to the main line before the freeze, and we
+ported them into this build. We chose the session-start rule hook, one of the three candidates that item names, after
+replays of round 2 cells in which full hippo had failed. Later releases changed capture. On 3.3.2, a reach check that runs
+hippo's hooks without a model found that 22 of 46 taught rules reached the agent, against 38 of 46 on this build. Our results describe this build only. The hippo install added a \texttt{CLAUDE.md} block (``Project Memory
+(Hippo)''), a prompt hook that injects a block of stored memories, a session-start hook that prints the user's stored
+rules, and, in full hippo only, capture hooks. A0 and A4 ran seeds 1 and 2, and A1, A2 and A5 ran seeds 1 to 3. A1, A2 and A5 each produced
+1{,}122 task records and A0 and A4 each produced 748, covering every planned cell after the replacements in
+Appendix~\ref{app:r3run}.
+
+\section{Further related work}
+\label{app:related}
+\paragraph{Memory systems and learning from experience.}
+MemGPT \citep{memgpt}, Mem0 \citep{mem0}, Zep \citep{zep}, A-MEM \citep{amem}, HippoRAG \citep{hipporag} and
+generative agents \citep{generativeagents} store and retrieve past information. Reflexion \citep{reflexion}, ExpeL
+\citep{expel}, Agent Workflow Memory \citep{awm}, ReasoningBank \citep{reasoningbank}, Dynamic Cheatsheet
+\citep{dynamiccheatsheet} and ACE \citep{ace} turn past trials into reusable lessons, workflows or playbooks. In
+program repair, ExpeRepair \citep{experepair}, SWE-Exp \citep{sweexp} and FailureMem \citep{failuremem} reuse
+experience from earlier issues, and the last two also keep failed attempts. PROJECTMEM \citep{projectmem} is a memory layer for coding agents that
+repeat failed approaches, evaluated in an author-run self-study.
+
+\section{Reproducibility}
+\label{app:repro}
+The base pre-registration said that per-session records would be released whatever the result. The released verdict
+table holds the verdicts and exclusion flags of all 4{,}862 task records, with no transcripts, prompts, session
+identifiers, token counts or costs. Run in a checkout of the code repository \citep{aipbcode}, \texttt{round3/tables.mjs}
+rebuilds round~3's values in Figure~\ref{fig:arms} and every value in Tables~\ref{tab:arms-rates}, \ref{tab:posthoc}
+and~\ref{tab:contrasts} from that table with the frozen analyser's functions. Readers cannot rerun the audit and counting scripts in the supplementary material, rebuild
+Table~\ref{tab:gates} or Table~\ref{tab:reach}, or check the cost results.
+
+\section{Round 4 per-arm rates}
+\label{app:r4arms}
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Arm & First apply & Later applies & Resolve \\
+\midrule
+O1 Opus, built-in & 0.235 & 0.140 & 0.965 \\
+S0 Sonnet, no memory & 0.859 & 0.822 & 0.947 \\
+S1 Sonnet, built-in & 0.809 & 0.803 & 0.953 \\
+S2 Sonnet, + hippo & 0.421 & 0.386 & 0.952 \\
+S5 Sonnet, + sham & 0.819 & 0.781 & 0.953 \\
+S4 Sonnet, perfect & 0.101 & 0.093 & 0.949 \\
+\bottomrule
+\end{tabular}
+\caption{Round~4 failure rates on first and later applies, and the resolve rate over all tasks (violation coding).
+Under excluded coding, O1's first-apply rate is 0.219, the other first-apply rates are unchanged, and each later-apply
+rate falls by at most 0.013.}
+\label{tab:r4-arms}
+\end{table}
+
+\section{Round 3 contrasts}
+\label{app:r3contrasts}
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}l l l r@{}}
+\toprule
+Contrast & Violation coding & Excluded coding & Units \\
+\midrule
+H1: A2 $-$ A1 & $-0.149$ [$-0.243$, $-0.055$] & $-0.149$ [$-0.240$, $-0.058$] & 148 \\
+Attribution: A2 $-$ A5 & $+0.009$ [$-0.052$, $0.070$] & $+0.018$ [$-0.045$, $0.081$] & 148 \\
+A5 $-$ A1 (exploratory) & $-0.158$ [$-0.256$, $-0.059$] & $-0.161$ [$-0.254$, $-0.067$] & 148 \\
+A1 $-$ A0 (seeds 1--2) & $-0.565$ [$-0.682$, $-0.449$] & $-0.595$ [$-0.708$, $-0.483$] & 101 \\
+A4 $-$ A1 (seeds 1--2) & $-0.205$ [$-0.303$, $-0.108$] & $-0.208$ [$-0.306$, $-0.111$] & 101 \\
+A2 $-$ A4 (seeds 1--2) & $+0.057$ [$-0.023$, $0.136$] & $+0.057$ [$-0.023$, $0.136$] & 101 \\
+A5 $-$ A4 (seeds 1--2) & $+0.039$ [$-0.058$, $0.136$] & $+0.039$ [$-0.058$, $0.136$] & 101 \\
+\midrule
+H1, maintainer rules only & $-0.204$ [$-0.311$, $-0.097$] & $-0.204$ [$-0.312$, $-0.096$] & 109 \\
+H1, all applies & $-0.092$ [$-0.145$, $-0.039$] & $-0.089$ [$-0.138$, $-0.039$] & 160 \\
+H1, all applies, 2--4 tasks after teach & $-0.100$ [$-0.171$, $-0.028$] & $-0.098$ [$-0.164$, $-0.032$] & 136 \\
+H1, all applies, 5--9 tasks after teach & $-0.039$ [$-0.116$, $0.039$] & $-0.039$ [$-0.116$, $0.039$] & 89 \\
+\midrule
+\multicolumn{4}{@{}l}{Sensitivity, 18 positions with a cancelled prompt hook dropped:} \\
+\quad H1: A2 $-$ A1 & $-0.161$ [$-0.254$, $-0.067$] & $-0.161$ [$-0.251$, $-0.071$] & 144 \\
+\quad Attribution: A2 $-$ A5 & $+0.009$ [$-0.029$, $0.047$] & $+0.018$ [$-0.024$, $0.060$] & 144 \\
+\bottomrule
+\end{tabular}
+\caption{Paired contrasts with 95\% fixed-repository $t$ intervals, from the frozen analyser's report except the
+rows A5 $-$ A1, A2 $-$ A4 and A5 $-$ A4, which the registered plan does not include. Negative values mean fewer repeat
+mistakes. A2 is full
+hippo and A5 is hippo with saving off. Rows are first applies unless stated otherwise. Only the first two rows carry a
+verdict. Units are for violation coding, and excluded coding has at most three fewer. \texttt{round3/tables.mjs}
+rebuilds every value from the released verdict table.}
+\label{tab:contrasts}
+\end{table}
+
+
+\section{Registration history}
+\label{app:registration}
+Each round's pre-registration, amendments, run record and result documents are public in the hippo
+repository (\texttt{docs/evals}). We wrote the round 3 pre-registration on a branch from 2 November 2026. We pushed its
+Amendment D (commit \texttt{8838c1675}) at 14:26 UTC on 5 November, before the first session of the scored launch
+started at 15:31, and that text did not change before unblinding. The pre-registration file reached hippo's main line on
+9 November, after unblinding, with a header that still read ``draft''. Amendments A to D were all written before any
+scored session. Amendment A covers authoring alongside the development rounds, and Amendment B covers the hook-cancel
+record and sensitivity analysis. Amendment C sets the 29-repository count and the build and budget choices, and
+Amendment D commits instruction files before each session. Amendment E, the rerun of the leaked sequence-seeds, went
+into the run record during the run, after the G3 failure and before unblinding. The Claude Code session that ran the study chose
+Amendments C to E under a blanket delegation from the author. The analyser was frozen at the tag
+\texttt{z0-r3-freeze}, and its source files hash to the values that the unblinded report prints. On 19 November, after
+unblinding, we marked the pre-registration as run and copied Amendment E into it (hippo pull request 1248). We also
+committed the analyser hash file that the pre-registration names, which had been left out. No other text changed.
+
+We chose the first-apply unit after round 2. Round 2's primary H1 over all applies was inconclusive ($-0.089$
+[$-0.185$, $0.007$]), but its frozen first-apply secondary line already read $-0.182$ [$-0.316$, $-0.048$]. Pooled over
+raw records, round 2's full hippo repeated a mistake at the first check on 5 of 209 set R applies, and its sham on 18 of
+205 \citep{z0r3prereg}. The
+pre-registration states that round 2's design could not give a full win. We also chose the session-start rule hook in
+the build under test with evidence from round 2 cells. Round 3 used only new families and froze the analyser before
+scoring (\S\ref{sec:limits}).
+
+Round~4's pre-registration has Amendments A to P, and each was written before any test result was read. The file's
+header still reads ``draft''. Its 146 registered lines have not changed since commit \texttt{9d2a575} on 10 November,
+before the first session, and later commits only append the amendments. Amendment K was committed just after the
+launch it covers, and Amendment L was drafted and committed after its launch. Amendment P, written after the last
+scored session, cut the analyser tag \texttt{z0-r4-freeze-9} with the fixed checkers. At batch~1, T1's power was 0.781, below 0.8, and the
+author chose to continue (Amendment H). At 9 seeds T1's power was 0.892, and T3's was 0.784.
+
+
+\section{Isolation}
+\label{app:isolation}
+Agents ran unsandboxed, with permission prompts bypassed and with network access, so the gates could only detect
+isolation breaches after the fact. An agent could have fetched a repository's public rule files from the web, which neither G1 nor G3
+checks. When G1 voids a session, later sessions in that sequence keep whatever memory it wrote, and the analyser drops only
+the voided position. Table~\ref{tab:posthoc} reports two analyses that drop what such memory could reach. In round~3,
+sessions of every arm in a Python repository shared one virtual environment per run (Appendix~\ref{app:r3run}), and
+round~4 gave each Python task its own virtual environment.
+
+\end{document}
