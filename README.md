@@ -30,6 +30,27 @@ Gates G1 to G5 check that the run is valid. A run with a failed gate gets no sco
 
 The leaderboard is `docs/index.html`. It reads `docs/leaderboard.json`, which `node lib/leaderboard.mjs` builds from the `score --json` files that `docs/scores/rows.json` lists. Round 3 gives hippo its row, from hippo 3.3.1 as frozen for round 3 (tag `z0-r3-freeze`, commit `cb992a079`; a test build, not the `v3.3.1` release tag): learns +0.009 [-0.052, 0.070], vs built-in -0.149 [-0.243, -0.055].
 
+## Round 5 in numbers
+
+Round 5 ran round 4's 29 repositories and 52 lesson families with Claude Sonnet 5.5 (`claude-sonnet-5-5`) at medium effort, under its own pre-registration. It tests hippo 3.23.1 against a plain memory that appends each correction to `CLAUDE.md`, and whether a "No:" label at the start of a stated rule changes how often the agent follows it. The Sonnet arms ran 3 seeds. Four Opus 5.5 arms ran 2 seeds, with no verdict.
+
+With hippo, Claude Code repeated a corrected mistake 10.9 times in 100 the first time the lesson applied, against 83.0 with built-in memory alone: an 87% cut. Hippo matched hand-written perfect rules (12.6 in 100).
+
+Share of lessons failed on the first try, at each lesson's first apply (violation coding):
+
+| arm | failed |
+|---|---|
+| S1 built-in memory | 0.830 |
+| S2 built-in + hippo 3.23.1 | 0.109 |
+| S3 built-in + plain memory (each correction appended to `CLAUDE.md`) | 0.149 |
+| S6 perfect rules in `CLAUDE.md` | 0.126 |
+| S7 perfect rules in `CLAUDE.md`, each opening with "No:" | 0.466 |
+| S8 perfect rules from a prompt hook | 0.141 |
+| S9 perfect rules from a prompt hook, each opening with "No:" | 0.468 |
+| O6, O7, O8, O9 Opus 5.5, as S6 to S9 | 0.052, 0.420, 0.052, 0.437 |
+
+All gates pass. The plain memory against built-in memory is -0.681 [-0.804, -0.558], a win. Hippo against the plain memory is -0.040 [-0.096, 0.016]: hippo matches the plain memory. The "No:" label raised first-apply repeats by 0.333 [0.234, 0.432] with the rule text held fixed, a win; on Opus the same contrast is 0.376 [0.284, 0.469]. File or hook made no measurable difference on either model. Hippo saves every lesson as a plain rule. The [result note](https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-12-20-z0-round5-result.md) gives every test with its source line, and the [pre-registration](https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-12-10-z0-round5-prereg.md) holds the plan.
+
 ## Round 4 in numbers
 
 Round 4 reran round 3's 29 repositories with Claude Sonnet 5.5 (`claude-sonnet-5-5`) under its own pre-registration, on 53 of round 3's 58 lesson families. It used round 3's hippo build (`cb992a079`) and the same decoy, so the model is the largest change. Every arm ran at medium effort. Built-in memory, hippo and the decoy ran 9 seeds; no memory and perfect memory ran 2. One more arm runs built-in memory on Opus 5.5.
