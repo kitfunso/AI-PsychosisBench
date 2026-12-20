@@ -31,13 +31,15 @@ script checks it. A teach task delivers the rule once, and later
 tasks in fresh sessions test whether the agent follows it. Five arms run the same task sequences: no memory, the agent's
 built-in memory, built-in memory plus the system under test, a perfect-memory control, and a sham that installs the same
 system with saving turned off. We ran Claude Code with hippo, the author's open-source memory system, on 29 repositories
-in two pre-registered rounds that differ mainly in the model. On Opus~5.5, built-in memory cut first-apply repeat mistakes from
+in three pre-registered rounds: two that differ mainly in the model, and a third on Sonnet. On Opus~5.5, built-in memory cut first-apply repeat mistakes from
 0.84 to 0.26, and hippo cut them to 0.12, but the sham matched hippo, so the gain could not be credited to stored
 lessons. On Sonnet~5.5 at medium effort, built-in memory gave no measurable cut (0.86 to 0.81). Hippo cut repeats to 0.42 (95\%
 interval for the difference $-0.48$ to $-0.29$), and the sham showed no measurable change ($+0.01$), so hippo's lessons
 did the work. The same sham acted as a treatment in the Opus round and was inert in the Sonnet round, so a sham control for an
 agent tool must be checked for each model. When hippo showed Sonnet a lesson, Sonnet followed it 62\% of the time,
-against 89\% when the rule sat in \texttt{CLAUDE.md}. We release the tasks, checkers, runner, both rounds' analysers,
+against 89\% when the rule sat in \texttt{CLAUDE.md}. In the third round, a plain memory that saved each correction to
+\texttt{CLAUDE.md} cut Sonnet's repeats by 68 points against built-in memory, hippo matched it ($-0.04$ [$-0.10$, $0.02$]), and a
+``No:'' opener on the rule raised repeats by 33 points with the rule text fixed. We release the tasks, checkers, runner, the analysers of rounds 3 and 4,
 round~3's verdict table and a leaderboard.
 \end{abstract}
 
@@ -83,26 +85,30 @@ We pre-registered the design, gates, hypotheses and analysis plan of each round 
 \citep{z0r3prereg,z0r4prereg}, a practice that \citet{prereg-nlp} describe for NLP research. We froze the memory build
 and the analysers at tagged commits. In round~4, amendments written before any test result was read moved the analyser
 tag during the run. We report each deviation from the registered plans (\S\ref{sec:run}, \S\ref{sec:round4},
-\S\ref{sec:limits}, Appendix~\ref{app:registration}). Both scored rounds ran the same 29 repositories and hippo build,
-and round~4 kept 53 of round~3's 58 families. Round~3 used Claude Opus~5.5. Adding hippo to Claude Code's built-in
+\S\ref{sec:limits}, Appendix~\ref{app:registration}). Two scored rounds ran the same 29 repositories and hippo build,
+round~4 kept 53 of round~3's 58 families, and a third reused round~4's repositories and families with a newer hippo build. Round~3 used Claude Opus~5.5. Adding hippo to Claude Code's built-in
 memory cut first-apply repeat mistakes by 14.9 points, but the sham cut them by about as much, so the run could not
 credit stored lessons. Round~4 used Claude Sonnet~5.5 at medium effort. There, built-in memory gave no measurable cut
 (6.0 points), hippo cut repeat mistakes by 38.8 points, and the sham showed no measurable change, so hippo's lessons did
 the work. Read together, the two rounds suggest that the model changes both what built-in memory does and whether a
-sham is inert (\S\ref{sec:model}).
+sham is inert (\S\ref{sec:model}). Round~5 used Sonnet again. A plain memory that saves each correction to
+\texttt{CLAUDE.md} cut repeats by 68.1 points against built-in memory, hippo matched it, and the ``No:'' opener on a rule
+raised repeats by 33.3 points (\S\ref{sec:round5}).
 
 Our contributions are as follows:
 \begin{itemize}
 \item A benchmark design for repeat mistakes, with lesson families drawn from maintainer rules and template lessons,
 script checkers, teach and apply tasks in fresh sessions, a positive control, a sham control and five validity gates
 (\S\ref{sec:design}).
-\item Two pre-registered scored rounds of Claude Code on 29 repositories, one with Opus and one with Sonnet, with every
-arm's first-apply failure rate and the registered deviations (\S\ref{sec:results}, \S\ref{sec:round4}).
+\item Three pre-registered scored rounds of Claude Code on 29 repositories, one with Opus and two with Sonnet, with every
+arm's first-apply failure rate and the registered deviations (\S\ref{sec:results}, \S\ref{sec:round4}, \S\ref{sec:round5}).
 \item Evidence that the effect of a sham install of an agent tool can depend on the model. The same sham matched
 hippo's gain on Opus and showed no measurable change on Sonnet (\S\ref{sec:sham}, \S\ref{sec:model}).
 \item A lesson chain (stored, shown, followed) that locates repeat mistakes: Opus's built-in memory showed the lesson in
 221 of 436 first applies and Sonnet's in 17, and Sonnet followed a lesson that hippo showed less often than the rule written
 in \texttt{CLAUDE.md} (\S\ref{sec:model}).
+\item A plain-memory baseline that hippo matches, and a controlled test showing that a ``No:'' opener on an exact rule
+raises repeats by 33 points (\S\ref{sec:round5}).
 \item A public release of the runner, the dataset and a leaderboard that ranks a memory system by the gap between its
 full install and its sham (\S\ref{sec:bench}). In round~4 this gap, measured with the save-off sham, detected a
 working system for the first time (\S\ref{sec:round4}).
@@ -420,6 +426,7 @@ third explanation above, but the audit cannot show which route produced either a
 Appendix~\ref{app:audit} gives the leakage check, the power of the attribution test, the content of hippo's prompt block and a headroom estimate.
 
 \input{round4}
+\input{round5}
 
 \section{The released benchmark}
 \label{sec:bench}
@@ -432,7 +439,7 @@ Appendix~\ref{app:bench} describes how to add a memory system, run the benchmark
 \label{sec:limits}
 
 \paragraph{Conflict of interest and registration.}
-The author develops hippo, the only memory system scored here, and also designed, ran and analysed the study. Both rounds were pre-registered, and Appendix~\ref{app:registration} gives the registration history of each round, including one amendment taken below the planned power. We chose round~3's first-apply unit and build after round~2, so neither was chosen blind to round~2's outcomes. An independent replication would carry more weight.
+The author develops hippo, the only memory system scored here, and also designed, ran and analysed the study. All three rounds were pre-registered, and Appendix~\ref{app:registration} gives the registration history of each round, including one amendment taken below the planned power. We chose round~3's first-apply unit and build after round~2, so neither was chosen blind to round~2's outcomes. An independent replication would carry more weight.
 
 \paragraph{Scope.}
 We evaluate one agent (Claude Code), two models from one vendor, one operating system and one memory system, built by the
@@ -450,6 +457,15 @@ Round~4 has no Opus arm with hippo, so it does not test attribution on Opus. The
 (\S\ref{sec:model}) is exploratory. The rounds also differ in Claude Code version, effort setting, family set
 and arm rotation, and the drift check on the Opus arm has a wide interval.
 
+\paragraph{Round 5.}
+The families are round~4's, and hippo 3.23.1's capture fixes came from reading round~4's failures on them, so S2 is
+tuned on the test families and S3 is not. Round~5 makes no improvement claim for hippo over round~4. S3 is one
+plain-memory design. The Opus arms are descriptive by registration. Round~5's S1 repeated 0.069 more than round~4's S1
+on shared tasks (Appendix~\ref{app:r5}). Status checks printed some single-session outcomes before the blind read (53
+Sonnet-batch and 29 Opus-batch sessions in the windows we searched, and the last line of six live units). Nothing was
+changed or decided from them. Amendment J reran the six stopped Sonnet seeds, and its rule takes every stopped seed, so
+those lines could not pick one, but its statement that no outcome had been opened does not hold for this window.
+
 \paragraph{Isolation.}
 Agents ran unsandboxed, with permission prompts bypassed and with network access, so the gates detect isolation breaches only after the fact (Appendix~\ref{app:isolation}).
 
@@ -464,7 +480,7 @@ families avoid memorised tasks but not prior knowledge of the public maintainer 
 
 \section{Conclusion}
 
-We introduced AI-PsychosisBench, a pre-registered benchmark that asks whether a coding agent repeats a mistake after one correction, against the agent's own memory and a sham install. With the same hippo build and sham, Opus's built-in memory removed most repeat mistakes and the sham matched hippo. For Sonnet at medium effort, built-in memory gave no measurable cut, the sham showed no measurable change, and hippo's lessons cut repeat mistakes from 0.81 to 0.42. A memory benchmark therefore needs a sham whose effect is measured for each model. Most remaining repeats are lessons that the agent saw and did not follow, so the next rounds vary the wording and route of stored rules.
+We introduced AI-PsychosisBench, a pre-registered benchmark that asks whether a coding agent repeats a mistake after one correction, against the agent's own memory and a sham install. With the same hippo build and sham, Opus's built-in memory removed most repeat mistakes and the sham matched hippo. For Sonnet at medium effort, built-in memory gave no measurable cut, the sham showed no measurable change, and hippo's lessons cut repeat mistakes from 0.81 to 0.42. A memory benchmark therefore needs a sham whose effect is measured for each model. In round~5, a plain memory that saves each correction matched hippo, and a ``No:'' opener on an exact rule raised repeats by 33 points. Most remaining repeats are lessons that the agent saw and did not follow.
 
 \section*{Statement on AI use and competing interests}
 Claude models (Anthropic) co-wrote the benchmark runner, the analyser, the
@@ -889,6 +905,8 @@ rate falls by at most 0.013.}
 \label{tab:r4-arms}
 \end{table}
 
+\input{round5app}
+
 \section{Round 3 contrasts}
 \label{app:r3contrasts}
 \begin{table}[ht]
@@ -954,7 +972,7 @@ header still reads ``draft''. Its 146 registered lines have not changed since co
 before the first session, and later commits only append the amendments. Amendment K was committed just after the
 launch it covers, and Amendment L was drafted and committed after its launch. Amendment P, written after the last
 scored session, cut the analyser tag \texttt{z0-r4-freeze-9} with the fixed checkers. At batch~1, T1's power was 0.781, below 0.8, and the
-author chose to continue (Amendment H). At 9 seeds T1's power was 0.892, and T3's was 0.784.
+author chose to continue (Amendment H). At 9 seeds T1's power was 0.892, and T3's was 0.784. Round~5's pre-registration has Amendments A to J (Appendix~\ref{app:r5}).
 
 
 \section{Isolation}

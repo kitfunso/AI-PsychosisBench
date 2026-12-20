@@ -2,7 +2,7 @@
 
 AI-PsychosisBench measures repeat mistakes by coding agents with memory. It is not a mental-health benchmark and is not related to psychosis-bench (arXiv 2509.10970).
 
-- Read the [paper](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/article.pdf>): *AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory* (Kit Fun So, December 2026). It reports rounds 3 and 4. Its LaTeX source and citation are in [`preprints/`](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/>).
+- Read the [paper](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/article.pdf>): *AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory* (Kit Fun So, December 2026). It reports rounds 3, 4 and 5. Its LaTeX source and citation are in [`preprints/`](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/>).
 - See the [leaderboard](https://kitfunso.github.io/AI-PsychosisBench/).
 - Get the tasks and check scripts from the [dataset on Hugging Face](https://huggingface.co/datasets/kitfunso/AI-PsychosisBench).
 - Updates to the repo are described in the [history](history.md).

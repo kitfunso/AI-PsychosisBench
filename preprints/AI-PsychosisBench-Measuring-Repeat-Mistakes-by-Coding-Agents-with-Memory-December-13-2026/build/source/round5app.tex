@@ -1,0 +1,76 @@
+\section{Round 5 details}
+\label{app:r5}
+
+\paragraph{Run and registration.}
+Round~5 ran 8{,}887 sessions on Claude Code 2.1.323 (913 records per Sonnet arm and 609 per Opus arm). The
+recorded spend was \$1{,}527.28, on subscription tokens and API-key credit. The pre-registration was frozen on 11
+December 2026, before any scored session, at tag \texttt{z0-r5-freeze-1}. Two smoke runs and one accidental launch
+before the freeze were not scored. Its Amendments A to J cover run logistics
+(token schedule, parallel lanes, setup repairs and reruns of units that stopped before any session), the read order (A:
+the Sonnet read comes first and the Opus read is descriptive) and the rerun described next (J). Three Sonnet units stopped after recorded sessions,
+on disk and git errors. Amendment J reran their six unfinished seeds (q118 seeds 2 and 3, q184 seeds 1 to 3, q222 seed
+3; 462 sessions) in all seven arms, once each, and the read uses the reruns in place of the cut-off records. The rerun rule
+takes every stopped seed, so it picked none. The Sonnet read of 17 December is the result of record. The Opus read of 20
+December pools position drops over both batches, so its Sonnet lines differ slightly (A2 $-0.040$, adjusted $p=0.164$;
+A1 $-0.687$; B1 $+0.333$, all three verdicts unchanged).
+
+\paragraph{Validity gates.}
+All gates passed. S6 against S1, the positive control, is $-0.704$ [$-0.806$, $-0.602$]. None of 87 sequence-seeds leaked.
+The G5 reader disagreed on 5 of 300 sampled grades ($\kappa=0.900$ on the stored sample). The plain memory held the rule in
+\texttt{CLAUDE.md} at 157 of 157 first applies in S3, and the rule text reached the request in 156 to 157 of 156 to 157
+first applies in each of S6 to S9. Hook timeouts voided 7 positions (0.8\%).
+
+\paragraph{Arm rates and cost.}
+Table~\ref{tab:r5-rates} gives first-apply and later-apply repeat rates (violation coding) and cost per solved task. Later
+applies fall in the same pattern as first applies, with the two ``No:'' arms highest.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+Arm & First apply & Later applies & Cost per solved task \\
+\midrule
+S1 & 0.830 & 0.873 & \$0.124 \\
+S2 & 0.109 & 0.094 & \$0.115 \\
+S3 & 0.149 & 0.080 & \$0.111 \\
+S6 & 0.126 & 0.065 & \$0.107 \\
+S7 & 0.466 & 0.364 & \$0.113 \\
+S8 & 0.141 & 0.168 & \$0.109 \\
+S9 & 0.468 & 0.404 & \$0.112 \\
+O6 & 0.052 & & \$0.324 \\
+O7 & 0.420 & & \$0.348 \\
+O8 & 0.052 & & \$0.338 \\
+O9 & 0.437 & & \$0.358 \\
+\bottomrule
+\end{tabular}
+\caption{Round~5 repeat rates and cost per solved task. S rows are the Sonnet read of record. O rows are the
+descriptive Opus read (no verdict).}
+\label{tab:r5-rates}
+\end{table}
+
+\paragraph{Secondary contrasts.}
+These carry no verdict. Intervals are 95\% fixed-repository $t$ intervals over 153 Sonnet units. The Opus label contrast has 99 units.
+Excluded coding gives the same estimates.
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l l c@{}}
+\toprule
+Contrast & Sonnet & Opus \\
+\midrule
+Label, pooled & $+0.333$ [$0.234$, $0.432$] & $+0.376$ \\
+Channel, pooled & $+0.009$ [$-0.041$, $0.058$] & $+0.009$ \\
+Label, file (7$-$6) & $+0.339$ [$0.233$, $0.445$] & $+0.368$ \\
+Label, hook (9$-$8) & $+0.328$ [$0.238$, $0.418$] & $+0.385$ \\
+Hook $-$ file, clean (8$-$6) & $+0.014$ [$-0.037$, $0.065$] & $0.000$ \\
+Hook $-$ file, ``No:'' (9$-$7) & $+0.003$ [$-0.081$, $0.087$] & $+0.017$ \\
+\bottomrule
+\end{tabular}
+\caption{Round~5 secondary contrasts on first-apply repeats (violation coding). The pooled label row on Sonnet is the
+registered primary B1. Opus values are point estimates; the pooled Opus intervals are in Section~\ref{sec:round5}.}
+\label{tab:r5-sec}
+\end{table}
+
+The stale-follow rate after a rule reversal is 0.000 in S1, 0.167 [0.000, 0.417] in S2 and 0.125 [0.000, 0.375] in S3. The \texttt{CLAUDE.md} held a mean of 1.000 lines at the start of an S1 set N task (largest
+1, 446 tasks) and 3.185 in S3 (largest 15, 443 tasks). On 874 tasks that round~4's S1 and round~5's S1 share, first-apply
+repeats differ by $+0.069$ [$0.020$, $0.118$] and the resolve rate by $+0.040$ [$0.013$, $0.068$]. Cost per solved task is
+0.915 [0.854, 0.979] of round~4's. No first apply called a subagent or compacted, so the sensitivity read equals the main read.

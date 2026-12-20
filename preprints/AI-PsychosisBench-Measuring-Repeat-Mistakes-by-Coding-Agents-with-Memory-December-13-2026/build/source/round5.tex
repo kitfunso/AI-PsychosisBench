@@ -1,0 +1,54 @@
+\section{Round 5: a plain memory, and the ``No:'' label}
+\label{sec:round5}
+
+\paragraph{Design.}
+Round~4 left two questions open. Does hippo beat a plain memory that saves every correction to \texttt{CLAUDE.md}? And
+does the ``No:'' opener explain Sonnet's misreads? Round~5 ran seven Sonnet arms, three seeds each, on round~4's 29
+repositories and families, under its own pre-registration \citep{z0r5prereg}. S1 is built-in memory. S2 adds hippo 3.23.1. S3 adds a plain memory: after each correction turn the runner
+appends that turn's text, with its lead label trimmed, to the repository's \texttt{CLAUDE.md}. S6 to S9 have no built-in
+memory and receive the exact rules. The rules sit in \texttt{CLAUDE.md} (S6, S7) or come from a prompt hook (S8, S9),
+and each rule opens with ``No: '' in S7 and S9 and with clean text in S6 and S8. Three primary tests share a Holm
+family at 0.05: A2 (S2 against S3), A1 (S3 against S1) and B1 (the label, pooled over both channels).
+
+\paragraph{Validity gates.}
+All gates passed, including the positive control (S6 against S1, $-0.704$ [$-0.806$, $-0.602$]) and the two new
+delivery checks (Appendix~\ref{app:r5}).
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l l c@{}}
+\toprule
+Arm & Memory & Repeats \\
+\midrule
+S1 & built-in & 0.830 \\
+S2 & built-in + hippo & 0.109 \\
+S3 & built-in + plain memory & 0.149 \\
+S6 & rules in \texttt{CLAUDE.md}, clean & 0.126 \\
+S7 & rules in \texttt{CLAUDE.md}, ``No:'' & 0.466 \\
+S8 & rules from a hook, clean & 0.141 \\
+S9 & rules from a hook, ``No:'' & 0.468 \\
+\bottomrule
+\end{tabular}
+\caption{Round~5 first-apply repeat rates on Sonnet (violation coding; excluded coding gives the same values). Each arm
+has 156 or 157 first applies. Appendix~\ref{app:r5} gives later applies, cost and the secondary contrasts.}
+\label{tab:r5}
+\end{table}
+
+\paragraph{Results.}
+Table~\ref{tab:r5} gives each arm's rate. A1 is a win. Saving each correction to \texttt{CLAUDE.md} cut first-apply repeats
+by 68.1 points against built-in memory ($-0.681$ [$-0.804$, $-0.558$] at its Holm level, adjusted $p<0.001$; $-0.670$
+under excluded coding). A2 shows no difference between hippo and the plain memory: $-0.040$ [$-0.096$, $0.016$],
+adjusted $p=0.151$. The upper bound is below the $+0.15$ margin of round~4's T2~(c), so under the registered rule
+hippo matches the plain memory. B1 is a win. With the rule text held fixed, the ``No:'' label raised first-apply repeats
+by 33.3 points ($+0.333$ [$0.234$, $0.432$]). The label effect is about the same in each channel (S7 against S6 $+0.339$, S9
+against S8 $+0.328$). Delivering the same rule from a hook or from \texttt{CLAUDE.md} made no difference ($+0.009$
+[$-0.041$, $0.058$]). The four arms with clean rule text (S2, S3, S6, S8) sit between 0.109 and 0.149, and the two arms
+with ``No:'' sit at 0.466 and 0.468.
+
+\paragraph{The same on Opus.}
+The Opus arms O6 to O9 ran two seeds each and carry no verdict by registration. Their repeats were 0.052 (O6), 0.420
+(O7), 0.052 (O8) and 0.437 (O9). The label effect is $+0.376$ [$0.284$, $0.469$] and the channel effect is $+0.009$
+[$-0.038$, $0.055$]. The label thus raised repeats by 33 points on Sonnet and 38 on Opus. Hippo now trims a leading ``No:'' before it
+stores a correction, and the build in rounds~3 and~4 kept it. The label is one cause of round~4's gap between hippo
+(shown lessons followed in 62\% of slots) and \texttt{CLAUDE.md} (89\%), because the same label costs 33 points when
+the rule text is exact.
