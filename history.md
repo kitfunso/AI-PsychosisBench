@@ -1,5 +1,9 @@
 # History
 
+## December 21, 2026
+
+- Revised version 3 of the preprint after an adversarial review of round 5. The PDF, source and `docs/paper/` abstract show the revision.
+
 ## December 20, 2026
 
 - Added the round 5 numbers to the README.
