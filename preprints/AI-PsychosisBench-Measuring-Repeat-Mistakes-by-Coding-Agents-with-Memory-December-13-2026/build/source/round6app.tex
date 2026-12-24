@@ -1,0 +1,89 @@
+\section{Round 6 details}
+\label{app:r6}
+
+\paragraph{Run and registration.}
+Round~6 produced all 2{,}448 planned task records: 913 in each of O2 and O5, and 311 in each of O3 and O4. Each
+sequence stops after its last first apply. The plan was frozen on 22 December 2026 at a private tag, before any scored
+session. A public copy followed on 23 December, during the run. The read of record is one read on 24 December, after
+every repository had ended. The public tag \texttt{z0-r6-plans-public-6} holds the plan with its 15 amendments, and it
+is from before that read. We designed round~6 after we knew the results of rounds~3 to~5. In a simulation with 29
+repositories and round~3's spread between repositories (0.16), the primary test shows a true gap of 10 points in 90\%
+of runs. With a spread of 0.24 it does so in 58\%.
+
+\paragraph{Build and settings.}
+The hippo build has the same compiled files as round~3's, and its package file gives version 1.71.0. Round~3 set no
+effort level, but all 49{,}300 model requests in its logs carried medium effort, so naming the effort changes no
+request. Three things differ from round~3 and are the same in both arms of a pair: one build library sends no usage
+data, the proxy that logs requests holds its connections in another way, and the runner stops processes that a finished
+task left behind. The corrections keep the ``No:'' opening of rounds~3 and~4.
+
+\paragraph{Validity gates.}
+Each pair passed G1, G3, G4 and G5 on its own, and no session leaked. After every session, the runner compared the
+sham's store with its four lessons, and no O5 or O4 store had changed. The store changed in 906 of O2's sessions and
+309 of O3's. O2 saved 137 of 162 corrections at teach time, and O3 saved 49 of 54. O2 had 3 invalid sessions, O5 had 2,
+and O3 and O4 had 1 each. Void sessions, in which the agent read outside its own folder, number 10 in O2, 16 in O5, 1
+in O3 and 0 in O4. Hook timeouts dropped 23 positions (2.5\%) with built-in memory on and 9 (2.9\%) with it off, from
+both arms alike, and G4 allows 5\%. G5 is round~4's, because the checkers are the same. There is no perfect-memory arm,
+so there is no G2.
+
+\paragraph{Contrasts.}
+Table~\ref{tab:r6-sec} gives every read. The first row is the primary test, and the others carry no verdict. The two
+rows on void sessions fail G4's own limit by design, because they drop positions on purpose. With one repository left
+out at a time, the primary estimate runs from $-0.152$ to $-0.129$, and the highest upper end of an interval is
+$-0.067$. With built-in memory off, it runs from $-0.407$ to $-0.352$, with a highest upper end of $-0.189$.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Read & Violation coding & Excluded coding \\
+\midrule
+Primary: O2 $-$ O5 & $-0.141$ [$-0.206$, $-0.076$] & $-0.130$ [$-0.194$, $-0.066$] \\
+\midrule
+Fixed-repository test of rounds 3 to 5 & $-0.129$ [$-0.227$, $-0.031$] & $-0.118$ [$-0.216$, $-0.019$] \\
+Maintainer rules only & $-0.162$ [$-0.239$, $-0.085$] & $-0.151$ [$-0.227$, $-0.074$] \\
+Round~3's family list (53 families) & $-0.136$ [$-0.199$, $-0.072$] & $-0.130$ [$-0.194$, $-0.066$] \\
+Without seven families$^*$ & $-0.149$ [$-0.223$, $-0.075$] & $-0.136$ [$-0.209$, $-0.063$] \\
+No position after a void session & $-0.145$ [$-0.213$, $-0.077$] & $-0.133$ [$-0.201$, $-0.066$] \\
+No sequence-seed with a void session & $-0.144$ [$-0.222$, $-0.067$] & $-0.144$ [$-0.222$, $-0.067$] \\
+\midrule
+Built-in memory off: O3 $-$ O4 & $-0.375$ [$-0.539$, $-0.211$] & $-0.375$ [$-0.539$, $-0.211$] \\
+Built-in memory off, maintainer rules only & $-0.304$ [$-0.473$, $-0.134$] & $-0.304$ [$-0.473$, $-0.134$] \\
+\bottomrule
+\end{tabular}
+\caption{Round~6 contrasts on first-apply repeats, hippo minus hippo with saving off, with 95\% intervals. Every row
+but the second is a paired $t$ test over repository means. The primary uses 152 units under violation coding and 151
+under excluded coding, in 29 repositories, and the pair with built-in memory off uses 47 units in 28. $^*$The families
+whose first lesson this build cannot save.}
+\label{tab:r6-sec}
+\end{table}
+
+\paragraph{Lesson chain.}
+Table~\ref{tab:r6-chain} splits the first applies by whether Claude Code's own memory or an instruction file held the
+lesson, and by whether the lesson was shown on any route (\S\ref{sec:design}).
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Arm & Held & Not held & Shown & Not shown \\
+\midrule
+O2 & 6 of 104 & 16 of 48 & 20 of 137 & 2 of 15 \\
+O5 & 9 of 100 & 34 of 52 & 6 of 79 & 37 of 73 \\
+O3 & 0 of 0 & 19 of 47 & 15 of 40 & 4 of 7 \\
+O4 & 0 of 0 & 37 of 47 & 1 of 1 & 36 of 46 \\
+\bottomrule
+\end{tabular}
+\caption{Round~6 repeats over first applies, by where the lesson was (violation coding).}
+\label{tab:r6-chain}
+\end{table}
+
+\paragraph{Changes during the run.}
+Five repository runs stopped early, because our own priority script tied programs of different runs together. By the
+registered rule they ran again from their first task, and the read does not use the stopped sessions. We raised the
+number of repository runs at one time from three to six and then to ten. Both arms of a pair still ran in one repository
+run, one session at a time and in turn. Two status checks printed task outcomes before the read. The first showed
+whether five sessions of one repository solved their tasks, and the second showed the first-try result of five tasks
+with built-in memory off. Neither showed a repeat rate, and no decision used them. We added the two reads on void
+sessions during the run and fixed four side items in the read code, all before the read. The code of the primary test
+did not change.

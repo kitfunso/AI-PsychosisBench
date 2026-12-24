@@ -1,5 +1,10 @@
 # History
 
+## December 24, 2026
+
+- Added the round 6 numbers to the README and the Pages home.
+- Released version 4 of the preprint, which adds round 6 (hippo with saving on against saving off, on Opus). The PDF, source and `docs/paper/` page now show version 4.
+
 ## December 21, 2026
 
 - Revised version 3 of the preprint after an adversarial review of round 5. The PDF, source and `docs/paper/` abstract show the revision.

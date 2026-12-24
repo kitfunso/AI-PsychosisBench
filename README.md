@@ -2,7 +2,7 @@
 
 AI-PsychosisBench measures repeat mistakes by coding agents with memory. It is not a mental-health benchmark and is not related to psychosis-bench (arXiv 2509.10970).
 
-- Read the [paper](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/article.pdf>): *AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory* (Kit Fun So, December 2026). It reports rounds 3, 4 and 5. Its LaTeX source and citation are in [`preprints/`](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/>).
+- Read the [paper](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/article.pdf>): *AI-PsychosisBench: Measuring Repeat Mistakes by Coding Agents with Memory* (Kit Fun So, December 2026). It reports rounds 3 to 6. Its LaTeX source and citation are in [`preprints/`](<preprints/AI-PsychosisBench-Measuring-Repeat-Mistakes-by-Coding-Agents-with-Memory-December-13-2026/>).
 - See the [leaderboard](https://kitfunso.github.io/AI-PsychosisBench/).
 - Get the tasks and check scripts from the [dataset on Hugging Face](https://huggingface.co/datasets/kitfunso/AI-PsychosisBench).
 - Updates to the repo are described in the [history](history.md).
@@ -29,6 +29,23 @@ Gates G1 to G5 check that the run is valid. A run with a failed gate gets no sco
 - **learns**: A2 minus A5. Below zero means the memory helps because it carries lessons, not because it is installed.
 
 The leaderboard is `docs/index.html`. It reads `docs/leaderboard.json`, which `node lib/leaderboard.mjs` builds from the `score --json` files that `docs/scores/rows.json` lists. Round 3 gives hippo its row, from hippo 3.3.1 as frozen for round 3 (tag `z0-r3-freeze`, commit `cb992a079`; a test build, not the `v3.3.1` release tag): learns +0.009 [-0.052, 0.070], vs built-in -0.149 [-0.243, -0.055].
+
+## Round 6 in numbers
+
+Round 6 ran the 29 repositories and 52 lesson families of round 5 with Claude Opus 5.5 (`claude-opus-5-5`) at medium effort, under its own pre-registration. It tests whether saving the user's corrections is what cuts repeat mistakes on Opus. The control is the same hippo install with saving turned off. Both start with the same four unrelated lessons in the store. It uses the hippo build of rounds 3 and 4. The two arms with built-in memory ran 3 seeds. The two arms without it ran 1 seed, with no verdict.
+
+With saving on, Opus repeated 22 of 152 corrected mistakes the first time each lesson applied, against 43 of 152 with saving off: about half as many.
+
+Lessons failed on the first try, at each lesson's first apply (violation coding):
+
+| arm | failed |
+|---|---|
+| O2 built-in + hippo | 22 of 152 |
+| O5 built-in + hippo with saving off | 43 of 152 |
+| O3 hippo, built-in memory off | 19 of 47 |
+| O4 hippo with saving off, built-in memory off | 37 of 47 |
+
+All gates pass. Saving on against saving off is -0.141 [-0.206, -0.076], a win. This is the registered paired t test over the repository means, 0.155 against 0.297. With built-in memory off, the same contrast is -0.375 [-0.539, -0.211]. The [result note](https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-12-24-z0-round6-result.md) gives every test with its source line, and the [pre-registration](https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-12-22-z0-round6-prereg.md) holds the plan.
 
 ## Round 5 in numbers
 

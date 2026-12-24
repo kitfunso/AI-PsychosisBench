@@ -1,0 +1,66 @@
+\section{Round 6: a sham with a filled store}
+\label{sec:round6}
+
+\paragraph{Design.}
+Round~3 could not credit hippo's gain on Opus to stored lessons, because its sham did as well as hippo
+(\S\ref{sec:sham}). That sham had an empty store, and an empty store makes hippo print a text that sends the agent to
+look elsewhere. Round~6 repeats the comparison with a sham whose store is not empty, under its own pre-registration
+\citep{z0r6prereg}. Every arm runs Opus~5.5 at medium effort on Claude Code 2.1.288, round~3's version, with the hippo
+build of rounds~3 and~4. The 29 repositories, the tasks and the repaired checkers are round~4's, and the read covers
+the 52 families of round~5.
+
+Before the first task, the runner saves the same four filler lessons in the store of both arms of a pair. They come
+from other repositories and share no topic with the tasks. O2 is built-in memory plus hippo. O5 is the same install
+with saving off: hippo's capture hooks are removed, and its commands that save, change or remove stored text do
+nothing. O3 and O4 are the same pair with built-in memory off. O2 and O5 ran three seeds, and O3 and O4 ran one. Saving
+is the one planned difference between the arms of a pair. The test therefore covers hippo's whole saving pipeline and
+does not single out the stored corrections.
+
+O2 against O5 on first-apply repeats is the one primary test. It is a paired $t$ test over the repository means,
+two-sided at 5\%. The fixed-repository test of rounds~3 to~5 is a secondary read here. The registration names three
+results: the interval lies below zero, the interval lies inside $\pm10$ points and holds zero, or the test is
+undecided. A result needs both codings.
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l l c c c@{}}
+\toprule
+Arm & Memory & Seeds & Repeats & Model mean \\
+\midrule
+O2 & built-in + hippo & 3 & 22 of 152 & 0.155 [0.110, 0.201] \\
+O5 & built-in + hippo, saving off & 3 & 43 of 152 & 0.284 [0.184, 0.385] \\
+\midrule
+O3 & hippo & 1 & 19 of 47 & n/a \\
+O4 & hippo, saving off & 1 & 37 of 47 & n/a \\
+\bottomrule
+\end{tabular}
+\caption{Round~6 first-apply repeats on Opus (violation coding). Every store starts with four unrelated lessons. The
+model means are least-squares means and need two seeds, so O3 and O4 have none. The primary test compares plain means
+over repositories, which are 0.155 for O2 and 0.297 for O5.}
+\label{tab:r6}
+\end{table}
+
+\paragraph{Results.}
+Saving the user's corrections lowered repeats by 14.1 points on Opus, beyond built-in memory and hippo's own text. O2
+minus O5 is $-0.141$ [$-0.206$, $-0.076$] ($p=0.00012$) under violation coding and $-0.130$ [$-0.194$, $-0.066$]
+($p=0.00028$) under excluded coding, which is the first registered result. The rates in Table~\ref{tab:r6} are model
+means and differ by 12.9 points, while the plain repository means that the test compares are 0.155 and 0.297. The
+fixed-repository test of rounds~3 to~5 gives $-0.129$ [$-0.227$, $-0.031$]. The interval also stays below zero for
+maintainer rules only, with any one repository left out, on two other family lists and without the positions that a
+void session could reach (Appendix~\ref{app:r6}). All gates passed in both pairs.
+
+With built-in memory off, O3 minus O4 is $-0.375$ [$-0.539$, $-0.211$] under both codings. This pair has one seed and
+is secondary, so it carries no verdict.
+
+\paragraph{Where the gain sits.}
+Claude Code's own memory or an instruction file held the lesson in 104 of O2's 152 first applies and in 100 of O5's.
+Where it held the lesson, O2 repeated 6 of 104 and O5 9 of 100. Where it did not, O2 repeated 16 of 48 and O5 34 of 52.
+So most of the gain comes from the lessons that built-in memory missed. The lesson had been shown before 20 of O2's 22
+repeats, so on Opus too, most of the repeats that remain are failures to follow. These groups form after the arms
+split, so they describe and do not test.
+
+\paragraph{Beside round~3.}
+Round~3's empty-store sham repeated at 0.107 and its hippo arm at 0.116. Here the filled-store sham repeated at 0.284
+and hippo at 0.155. We do not test the rounds against each other, because the checkers, the Python environments and the
+dates differ. Round~6 has no arm with built-in memory alone. So it does not measure hippo's gain over built-in memory,
+and it does not show whether a filled-store sham is inert.

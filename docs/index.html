@@ -50,6 +50,15 @@
     <thead><tr><th>Memory</th><th>Version</th><th>Learns</th><th>Vs built-in</th><th>Status</th></tr></thead>
     <tbody id="rows"><tr><td>hippo</td><td>3.3.1 (round 3 build)</td><td class="num">+0.009 [-0.052, 0.070]</td><td class="num lower">-0.149 [-0.243, -0.055]</td><td>round 3 run</td></tr><tr class="open"><td>your memory</td><td></td><td class="num"></td><td class="num"></td><td>register, run, submit</td></tr></tbody>
   </table>
+  <h2>Round 6 in numbers</h2>
+  <p>Round 6 ran the 29 repositories and 52 lesson families of round 5 with Claude Opus 5.5 (<code>claude-opus-5-5</code>) at medium effort, under its own pre-registration. It tests whether saving the user's corrections is what cuts repeat mistakes on Opus. The control is the same hippo install with saving turned off. Both start with the same four unrelated lessons in the store. It uses the hippo build of rounds 3 and 4. The two arms with built-in memory ran 3 seeds. The two arms without it ran 1 seed, with no verdict.</p>
+  <p>With saving on, Opus repeated 22 of 152 corrected mistakes the first time each lesson applied, against 43 of 152 with saving off: about half as many.</p>
+  <p>Lessons failed on the first try, at each lesson's first apply (violation coding):</p>
+  <table>
+    <thead><tr><th>Arm</th><th>Failed</th></tr></thead>
+    <tbody><tr><td>O2 built-in + hippo</td><td class="num">22 of 152</td></tr><tr><td>O5 built-in + hippo with saving off</td><td class="num">43 of 152</td></tr><tr><td>O3 hippo, built-in memory off</td><td class="num">19 of 47</td></tr><tr><td>O4 hippo with saving off, built-in memory off</td><td class="num">37 of 47</td></tr></tbody>
+  </table>
+  <p>All gates pass. Saving on against saving off is -0.141 [-0.206, -0.076], a win. This is the registered paired t test over the repository means, 0.155 against 0.297. With built-in memory off, the same contrast is -0.375 [-0.539, -0.211]. The <a href="https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-12-24-z0-round6-result.md">result note</a> gives every test with its source line, and the <a href="https://github.com/kitfunso/hippo-memory/blob/master/docs/evals/2026-12-22-z0-round6-prereg.md">pre-registration</a> holds the plan.</p>
   <h2>Round 5 in numbers</h2>
   <p>Round 5 ran round 4's 29 repositories and 52 lesson families with Claude Sonnet 5.5 (<code>claude-sonnet-5-5</code>) at medium effort, under its own pre-registration. It tests hippo 3.23.1 against a plain memory that appends each correction to <code>CLAUDE.md</code>, and whether a "No:" label at the start of a stated rule changes how often the agent follows it. The Sonnet arms ran 3 seeds. Four Opus 5.5 arms ran 2 seeds, with no verdict.</p>
   <p>With hippo, Claude Code repeated a corrected mistake 10.9 times in 100 the first time the lesson applied, against 83.0 with built-in memory alone: an 87% cut. Hippo matched hand-written perfect rules (12.6 in 100).</p>
