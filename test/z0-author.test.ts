@@ -99,12 +99,12 @@ describe('runAuthor', () => {
     await expect(runAuthor({ work: join(out, 'work'), prompt: 'p', out, forbid: SENTINEL })).rejects.toThrow(/starts from an empty config/);
   });
 
-  it('refuses a work folder that holds a settings file, before any session starts', async () => {
+  it.each(['settings.json', 'settings.local.json'])('refuses a work folder that holds %s, before any session starts', async (name) => {
     const root = tmp('author-');
     const [bin, dump, work] = [join(root, 'author-bin.mjs'), join(root, 'dump.json'), join(root, 'work')];
     writeFileSync(bin, AUTHOR_BIN.replace('__DUMP__', JSON.stringify(dump)));
     mkdirSync(join(work, '.claude'), { recursive: true });
-    writeFileSync(join(work, '.claude', 'settings.json'), '{}');
+    writeFileSync(join(work, '.claude', name), '{}');
     const up = await upstream();
     const run = runAuthor({ work, prompt: 'p', out: join(root, 'out'), claudeBin: `"${process.execPath}" "${bin}"`, forbid: SENTINEL, upstream: up.url, timeoutMs: 30_000 });
     await expect(run).rejects.toThrow(/would start its own hooks in the author's session/).finally(up.close);
