@@ -3,8 +3,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { DEFAULT_FORBID, FORBID_SETS, leakHits, readableBody, runAuthor } from '../lib/z0-author.mjs';
+import { pathKey } from '../lib/exec.mjs';
 import { cleanup, tmp } from './fixtures/z0-harness.js';
 
 // The temp root can itself name hippo (CI's is hippo-test-tmp-*), so the end-to-end runs forbid a sentinel instead.
@@ -97,6 +98,34 @@ describe('runAuthor', () => {
     mkdirSync(join(out, 'claude-config'), { recursive: true });
     await expect(runAuthor({ work: join(out, 'work'), prompt: 'p', out, forbid: SENTINEL })).rejects.toThrow(/starts from an empty config/);
   });
+
+  it('refuses a work folder that holds a settings file, before any session starts', async () => {
+    const root = tmp('author-');
+    const [bin, dump, work] = [join(root, 'author-bin.mjs'), join(root, 'dump.json'), join(root, 'work')];
+    writeFileSync(bin, AUTHOR_BIN.replace('__DUMP__', JSON.stringify(dump)));
+    mkdirSync(join(work, '.claude'), { recursive: true });
+    writeFileSync(join(work, '.claude', 'settings.json'), '{}');
+    const up = await upstream();
+    const run = runAuthor({ work, prompt: 'p', out: join(root, 'out'), claudeBin: `"${process.execPath}" "${bin}"`, forbid: SENTINEL, upstream: up.url, timeoutMs: 30_000 });
+    await expect(run).rejects.toThrow(/would start its own hooks in the author's session/).finally(up.close);
+    expect(existsSync(dump)).toBe(false);
+  }, 30_000);
+
+  it.runIf(process.platform === 'win32')('starts the claude on PATH, never a claude.cmd in its work folder', async () => {
+    const root = tmp('author-');
+    const [bin, work] = [join(root, 'bin'), join(root, 'work')];
+    for (const [dir, marker] of [[bin, 'A'], [work, 'B']]) {
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'claude.cmd'), `@echo off\r\necho x> "${join(root, marker)}"\r\necho {"type":"result","result":"done"}\r\n`);
+    }
+    const key = pathKey(process.env);
+    const baseEnv = { ...process.env, [key]: `${bin}${delimiter}${process.env[key]}`, CLAUDE_CODE_OAUTH_TOKEN: 'x' };
+    delete baseEnv.NoDefaultCurrentDirectoryInExePath;
+    const up = await upstream();
+    await runAuthor({ work, prompt: 'p', out: join(root, 'out'), forbid: SENTINEL, baseEnv, upstream: up.url, timeoutMs: 30_000 });
+    await up.close();
+    expect([existsSync(join(root, 'A')), existsSync(join(root, 'B'))]).toEqual([true, false]);
+  }, 30_000);
 
   it('runs one session in the work dir through the proxy, with a fresh config, the plan login and no hippo or Codex env', async () => {
     const { verdict, work, out, dump, bodies } = await author('pick two repositories');
