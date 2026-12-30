@@ -10,7 +10,7 @@ import { armEnv, childEnv, armSettings, cleanPath, assertToolsResolve, ARMS } fr
 import { git } from '../lib/exec.mjs';
 import { loadAdapter } from '../lib/adapter.mjs';
 import { runDirs, freshRunDirs, assertFreshEmpty, ancestorInstructionFiles, checkHomes, checkEnvHomes } from '../lib/homes.mjs';
-import { STUB_CLAUDE_MD, stubBaseCommit, isInstructionPath, instructionSnapshot, instructionDelta, applyInstructions, checkoutBase, goldLines, writeHiddenTests } from '../lib/workspace.mjs';
+import { STUB_CLAUDE_MD, stubBaseCommit, assertNoInstructionLinks, isInstructionPath, instructionSnapshot, instructionDelta, applyInstructions, checkoutBase, goldLines, writeHiddenTests } from '../lib/workspace.mjs';
 
 const dirs: string[] = [];
 const savedEnv = { ...process.env };
@@ -221,6 +221,38 @@ describe('stub base commit', () => {
     expect(g('show', `${sha}:CLAUDE.md`)).toBe(STUB_CLAUDE_MD.trim());
     expect(g('rev-parse', `${sha}^`)).toBe(base);
     expect(g('ls-tree', '-r', sha).replace(/^.*CLAUDE\.md\n?/m, '')).toBe(g('ls-tree', '-r', base).replace(/^.*CLAUDE\.md\n?/m, ''));
+  });
+  it('drops the root .claude settings files in any letter case and keeps the rest of .claude', () => {
+    const repo = tmp('z0-stub-');
+    const g = (...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+    g('init', '-q');
+    g('config', 'user.email', 't@example.com');
+    g('config', 'user.name', 'T');
+    const kept = ['.claude/rules/r.md', '.claude/skills/x/SKILL.md', 'sub/.claude/settings.json'];
+    const onDisk = ['.claude/settings.json', '.claude/settings.local.json'];
+    for (const p of [...kept, ...onDisk]) {
+      mkdirSync(dirname(join(repo, p)), { recursive: true });
+      writeFileSync(join(repo, p), '{}\n');
+    }
+    g('add', '-f', '.');
+    // Added last and by cacheinfo, since a case-folding disk cannot hold both spellings.
+    g('update-index', '--add', '--cacheinfo', `100644,${g('hash-object', '-w', onDisk[0])},.Claude/Settings.json`);
+    g('commit', '-qm', 'base');
+    const names = (commit: string): string[] => g('ls-tree', '-r', '--name-only', commit).split('\n').sort();
+    expect(names('HEAD')).toEqual([...kept, ...onDisk, '.Claude/Settings.json'].sort());
+    expect(names(stubBaseCommit(repo, 'HEAD'))).toEqual([...kept, 'CLAUDE.md'].sort());
+  });
+
+  it('refuses a .claude link spelled in another letter case', () => {
+    const repo = tmp('z0-stub-');
+    const g = (...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+    g('init', '-q');
+    g('config', 'user.email', 't@example.com');
+    g('config', 'user.name', 'T');
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: repo, input: 'config/claude', encoding: 'utf8' }).trim();
+    g('update-index', '--add', '--cacheinfo', `120000,${blob},.Claude`);
+    g('commit', '-qm', 'link');
+    expect(() => assertNoInstructionLinks(repo, 'seqD', { id: 'd1' }, stubBaseCommit(repo, 'HEAD'))).toThrow(/symlink/);
   });
 });
 
